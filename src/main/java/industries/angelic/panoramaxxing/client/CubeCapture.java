@@ -13,12 +13,17 @@ import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL30;
 
+import com.gtnewhorizons.angelica.api.shaders.ShaderPacks;
+
+import cpw.mods.fml.common.Loader;
 import industries.angelic.panoramaxxing.mixins.early.minecraft.AccessorMinecraft;
 
 /** Extra world passes before the normal frame. No client tick or player update runs between faces. */
 public final class CubeCapture {
 
     private static boolean rendering;
+    private static double projectionScale;
+    private static int shaderFrame = -1;
 
     private CubeCapture() {}
 
@@ -26,7 +31,33 @@ public final class CubeCapture {
         return rendering;
     }
 
-    static int[][] render(Minecraft mc, int size, float partialTicks) {
+    public static double projectionScale() {
+        return projectionScale;
+    }
+
+    // Freeze the frame visible to GLSL. Angelica's internal frame still advances so its
+    // uniform cache and previous matrices update for every warm-up and saved pass.
+    public static int shaderFrame(int frame) {
+        if (!rendering) return frame;
+        if (shaderFrame == -1) shaderFrame = frame;
+        return shaderFrame;
+    }
+
+    private static boolean shadersActive() {
+        if (Loader.isModLoaded("angelica")) {
+            try {
+                return ShaderPacks.isInUse();
+            } catch (NoClassDefFoundError | NoSuchMethodError ignored) {
+                // Older versions of Angelica lack the shader pack API.
+            }
+        }
+        return false;
+    }
+
+    static int[][] render(Minecraft mc, int outputSize, int maxSize, float partialTicks) {
+        boolean shaders = shadersActive();
+        int padded = outputSize + outputSize / 4;
+        int size = shaders && padded <= maxSize ? padded : outputSize;
         EntityLivingBase camera = mc.renderViewEntity;
         GameSettings settings = mc.gameSettings;
         int width = mc.displayWidth, height = mc.displayHeight;
@@ -52,14 +83,17 @@ public final class CubeCapture {
             settings.hideGUI = true;
             settings.thirdPersonView = 0;
             settings.anaglyph = false;
+            projectionScale = (double) size / outputSize;
             rendering = true;
             for (int face = 0; face < 6; face++) {
                 // South, west, north, east, up, down. Keep both ends of interpolation at the same angle.
                 camera.prevRotationYaw = camera.rotationYaw = face < 4 ? face * 90 : 0;
                 camera.prevRotationPitch = camera.rotationPitch = face == 4 ? -90 : face == 5 ? 90 : 0;
-                target.bindFramebuffer(true);
-                // Give vanilla a bounded interval to build newly visible chunks for this direction.
-                mc.entityRenderer.renderWorld(partialTicks, System.nanoTime() + 50_000_000L);
+                // Give temporal effects a previous frame looking in the same direction.
+                for (int pass = 0; pass < (shaders ? 2 : 1); pass++) {
+                    target.bindFramebuffer(true);
+                    mc.entityRenderer.renderWorld(partialTicks, System.nanoTime() + 50_000_000L);
+                }
                 target.bindFramebuffer(false);
                 pixels.clear();
                 GL11.glReadPixels(0, 0, size, size, GL12.GL_BGRA, GL12.GL_UNSIGNED_INT_8_8_8_8_REV, pixels);
@@ -70,6 +104,7 @@ public final class CubeCapture {
             return faces;
         } finally {
             rendering = false;
+            shaderFrame = -1;
             camera.rotationYaw = yaw;
             camera.prevRotationYaw = prevYaw;
             camera.rotationPitch = pitch;

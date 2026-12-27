@@ -25,8 +25,9 @@ final class PanoramaFiles {
         Path stage = Files.createTempDirectory(root, ".capture-");
         try {
             BufferedImage image = new BufferedImage(size, size, BufferedImage.TYPE_INT_RGB);
+            CubeStitcher stitcher = new CubeStitcher(size, faces);
             for (int i = 0; i < faces.length; i++) {
-                image.setRGB(0, 0, size, size, faces[i], 0, size);
+                image.setRGB(0, 0, size, size, stitcher.face(i), 0, size);
                 if (!ImageIO.write(
                     image,
                     "PNG",

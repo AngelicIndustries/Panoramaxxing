@@ -154,13 +154,14 @@ public final class PanoramaCapture extends CommandBase {
             return;
         }
         pending = null;
-        if (!OpenGlHelper.isFramebufferEnabled() || size > GL11.glGetInteger(GL11.GL_MAX_TEXTURE_SIZE)) {
+        int maxSize = GL11.glGetInteger(GL11.GL_MAX_TEXTURE_SIZE);
+        if (!OpenGlHelper.isFramebufferEnabled() || size > maxSize) {
             message("framebuffer");
             return;
         }
         try {
             int resolution = size;
-            int[][] faces = CubeCapture.render(mc, resolution, event.renderTickTime);
+            int[][] faces = CubeCapture.render(mc, resolution, maxSize, event.renderTickTime);
             Path root = mc.mcDataDir.toPath()
                 .resolve("panoramas");
             saving = true;

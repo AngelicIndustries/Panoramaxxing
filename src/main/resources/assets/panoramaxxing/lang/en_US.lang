@@ -15,6 +15,7 @@ panoramaxxing.capture.saved=Saved panoramas/%s/
 panoramaxxing.capture.failed=Could not capture panorama. See the client log for details.
 panoramaxxing.capture.framebuffer=Capture needs framebuffers and a supported texture size.
 panoramaxxing.config.menuPanorama=Menu panorama
+panoramaxxing.config.hideSelfInFreecam=Hide self in Freecam
 panoramaxxing.capture.apply= [Use as panorama]
 panoramaxxing.capture.using=Menu panorama set to %s. Use /panorama reset to restore the default.
 panoramaxxing.capture.reset=Restored the default menu panorama.

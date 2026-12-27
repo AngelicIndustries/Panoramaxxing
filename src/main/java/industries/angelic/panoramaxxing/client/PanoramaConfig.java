@@ -27,6 +27,7 @@ public final class PanoramaConfig {
     public static boolean sharpPanorama;
     public static boolean titleGradient = true;
     public static boolean fluxLoadingPanorama;
+    public static boolean hideSelfInFreecam = true;
     static double rotationSpeed = DEFAULT_SPEED;
     static int pitch = DEFAULT_PITCH;
     static int verticalFov = DEFAULT_FOV;
@@ -49,7 +50,8 @@ public final class PanoramaConfig {
                     "pitch",
                     "verticalFov",
                     "fluxLoadingPanorama",
-                    "menuPanorama")));
+                    "menuPanorama",
+                    "hideSelfInFreecam")));
         sync();
         PanoramaGradient.connectAngelLib();
         FMLCommonHandler.instance()
@@ -117,6 +119,12 @@ public final class PanoramaConfig {
             false,
             "Show the moving menu panorama instead of the saved screenshot when FluxLoading opens a world. Keeps save thumbnails.",
             PREFIX + "fluxLoadingPanorama");
+        hideSelfInFreecam = config.getBoolean(
+            "hideSelfInFreecam",
+            CATEGORY,
+            true,
+            "Hide your own player in captures from a detached camera or tripod. Leaves the live view unchanged.",
+            PREFIX + "hideSelfInFreecam");
         if (config.hasChanged()) config.save();
     }
 

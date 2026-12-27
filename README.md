@@ -20,8 +20,24 @@ during the two-second delay to cancel.
 
 The six files go in `panoramas/<timestamp>/` under the game directory.
 `panorama_0.png` through `panorama_5.png` face south, west, north, east, up and down.
-Wait for terrain to load. Capture uses the first-person viewpoint and includes active Angelica shaders.
-Check the joins for differences in shadows, exposure and screen-space effects.
+Wait for terrain to load. Capture uses the active camera and includes active Angelica shaders.
+With shaders on, Panoramaxxing holds shader time steady, renders each direction twice and blends
+overlapping edges and corners. The extra passes can briefly pause the game. The PNGs keep the
+requested resolution.
+
+Capture skips the vignette in BSL v10.1.8 and Complementary Reimagined and Unbound r5.10.1,
+including their Euphoria Patches 1.11.7 variants. Gameplay keeps your shader settings.
+Reflections and shadows can still vary by direction. Recapture older scenes to get the smoother joins.
+
+### GTNH Freecam
+
+With [GTNH Freecam](https://github.com/GTNewHorizons/Freecam) installed, tap **F4** to fly the camera.
+For a reusable viewpoint, hold **F4**, tap **1** through **9** on the number row, then release **F4**.
+Move the camera, let it settle and run `/panorama`. Repeat the shortcut to leave or recall that tripod
+during the same session. Changing cameras during the countdown cancels the shot.
+
+**Hide self in Freecam** is on by default. Turn it off in Panoramaxxing's config to include your
+character in detached captures. In multiplayer, Freecam also requires a server that has it installed and enabled.
 
 ## Playback
 
