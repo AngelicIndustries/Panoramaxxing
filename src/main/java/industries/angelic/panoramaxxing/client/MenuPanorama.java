@@ -18,6 +18,10 @@ import net.minecraft.client.resources.IResourceManager;
 import net.minecraft.util.ResourceLocation;
 
 import org.apache.logging.log4j.LogManager;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL12;
+import org.lwjgl.opengl.GL30;
+import org.lwjgl.opengl.GLContext;
 
 import industries.angelic.panoramaxxing.Panoramaxxing;
 
@@ -103,7 +107,7 @@ public final class MenuPanorama {
         TextureManager manager = Minecraft.getMinecraft()
             .getTextureManager();
         for (int i = 0; i < images.length; i++) {
-            TextureUtil.uploadTextureImageAllocate(TEXTURES[i].getGlTextureId(), images[i], false, true);
+            TEXTURES[i].upload(images[i]);
             manager.loadTexture(FACES[i], TEXTURES[i]);
         }
         loaded = name;
@@ -125,6 +129,17 @@ public final class MenuPanorama {
     }
 
     private static final class FaceTexture extends AbstractTexture {
+
+        private void upload(BufferedImage image) {
+            // Filter subpixel camera motion and clamp to the last texel, never the black GL_CLAMP border.
+            TextureUtil.uploadTextureImageAllocate(getGlTextureId(), image, true, true);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
+            if (GLContext.getCapabilities().OpenGL30) {
+                GL30.glGenerateMipmap(GL11.GL_TEXTURE_2D);
+                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR_MIPMAP_LINEAR);
+            }
+        }
 
         @Override
         public void loadTexture(IResourceManager manager) {
