@@ -1,0 +1,5 @@
+{
+  "required": true, "minVersion": "0.8.7-GTNH", "package": "industries.angelic.panoramaxxing.mixins.late",
+  "refmap": "mixins.panoramaxxing.refmap.json", "target": "@env(DEFAULT)", "compatibilityLevel": "JAVA_8",
+  "mixins": [], "client": [], "server": []
+}

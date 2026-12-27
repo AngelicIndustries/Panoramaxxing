@@ -1,0 +1,9 @@
+[{
+  "modid": "${modId}",
+  "name": "${modName}",
+  "version": "${modVersion}",
+  "mcversion": "${minecraftVersion}",
+  "description": "Draws the menu panorama at display resolution.",
+  "url": "https://github.com/AngelicIndustries/Panoramaxxing",
+  "authorList": ["Angelic Industries"]
+}]
