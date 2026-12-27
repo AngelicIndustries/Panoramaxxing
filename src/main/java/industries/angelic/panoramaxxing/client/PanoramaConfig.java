@@ -22,6 +22,7 @@ public final class PanoramaConfig {
     private static final int DEFAULT_PITCH = 15;
     private static final int DEFAULT_FOV = 70;
     private static Configuration config;
+    private static Property selected;
 
     public static boolean sharpPanorama;
     public static boolean titleGradient = true;
@@ -47,7 +48,8 @@ public final class PanoramaConfig {
                     "rotationSpeed",
                     "pitch",
                     "verticalFov",
-                    "fluxLoadingPanorama")));
+                    "fluxLoadingPanorama",
+                    "menuPanorama")));
         sync();
         PanoramaGradient.connectAngelLib();
         FMLCommonHandler.instance()
@@ -56,6 +58,9 @@ public final class PanoramaConfig {
     }
 
     static ConfigCategory category() {
+        selected.setValidValues(
+            MenuPanorama.choices()
+                .toArray(new String[0]));
         return config.getCategory(CATEGORY);
     }
 
@@ -64,7 +69,23 @@ public final class PanoramaConfig {
         if (Panoramaxxing.MODID.equals(event.modID)) sync();
     }
 
+    static String selection() {
+        return selected == null ? MenuPanorama.DEFAULT : selected.getString();
+    }
+
+    static void select(String name) {
+        selected.setValue(name);
+        config.save();
+    }
+
     private static void sync() {
+        selected = config
+            .get(
+                CATEGORY,
+                "menuPanorama",
+                MenuPanorama.DEFAULT,
+                "Choose a saved capture. Default restores the resource pack or Custom Main Menu scene.")
+            .setLanguageKey(PREFIX + "menuPanorama");
         sharpPanorama = config.getBoolean(
             "sharpPanorama",
             CATEGORY,

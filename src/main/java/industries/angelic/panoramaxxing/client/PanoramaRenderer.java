@@ -25,6 +25,7 @@ public final class PanoramaRenderer {
     }
 
     public static void updateCamera(int width, int height, float vanillaTicks, int speed, boolean animate) {
+        MenuPanorama.prepare();
         // Advance once per skybox, not once per sample of the blur pass.
         long now = Minecraft.getSystemTime();
         customCamera = PanoramaConfig.customCamera();

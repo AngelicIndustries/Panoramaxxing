@@ -1,7 +1,9 @@
 package industries.angelic.panoramaxxing;
 
 import cpw.mods.fml.common.Mod;
+import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
+import industries.angelic.panoramaxxing.client.PanoramaCapture;
 import industries.angelic.panoramaxxing.client.PanoramaConfig;
 
 @Mod(
@@ -22,5 +24,11 @@ public final class Panoramaxxing {
     public void preInit(FMLPreInitializationEvent event) {
         if (event.getSide()
             .isClient()) PanoramaConfig.init(event.getSuggestedConfigurationFile());
+    }
+
+    @Mod.EventHandler
+    public void init(FMLInitializationEvent event) {
+        if (event.getSide()
+            .isClient()) PanoramaCapture.init();
     }
 }

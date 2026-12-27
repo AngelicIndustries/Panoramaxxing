@@ -15,11 +15,13 @@ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 
 import industries.angelic.panoramaxxing.client.CustomPanorama;
 import industries.angelic.panoramaxxing.client.LoadingPanorama;
+import industries.angelic.panoramaxxing.client.MenuPanorama;
 import industries.angelic.panoramaxxing.client.PanoramaConfig;
 import industries.angelic.panoramaxxing.client.PanoramaRenderer;
 import lumien.custommainmenu.configuration.GuiConfig;
 import lumien.custommainmenu.configuration.elements.Panorama;
 import lumien.custommainmenu.gui.GuiCustom;
+import lumien.custommainmenu.lib.textures.ITexture;
 
 @Mixin(value = GuiCustom.class, remap = false)
 public abstract class MixinGuiCustom extends GuiScreen implements CustomPanorama {
@@ -69,8 +71,23 @@ public abstract class MixinGuiCustom extends GuiScreen implements CustomPanorama
         float ticks = panorama.animate ? panoramaTimer + partialTicks : panorama.position;
         PanoramaRenderer.updateCamera(width, height, ticks, panorama.animationSpeed, panorama.animate);
         if (!PanoramaConfig.sharpPanorama) return;
-        PanoramaRenderer.draw(mc, face -> panorama.locations[face].bind());
+        if (MenuPanorama.active()) PanoramaRenderer.draw(mc, MenuPanorama::bind);
+        else PanoramaRenderer.draw(mc, face -> panorama.locations[face].bind());
         ci.cancel();
+    }
+
+    @Unique
+    private static final ITexture[] panoramaxxing$localFaces = { () -> MenuPanorama.bind(0), () -> MenuPanorama.bind(1),
+        () -> MenuPanorama.bind(2), () -> MenuPanorama.bind(3), () -> MenuPanorama.bind(4),
+        () -> MenuPanorama.bind(5) };
+
+    @ModifyExpressionValue(
+        method = "drawPanorama",
+        at = @At(
+            value = "FIELD",
+            target = "Llumien/custommainmenu/gui/GuiCustom;titlePanoramaPaths:[Llumien/custommainmenu/lib/textures/ITexture;"))
+    private ITexture[] panoramaxxing$selectedFaces(ITexture[] original) {
+        return MenuPanorama.active() ? panoramaxxing$localFaces : original;
     }
 
     @ModifyExpressionValue(

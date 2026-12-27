@@ -15,6 +15,7 @@ dependencies {
     }
     runtimeOnlyNonPublishable("industries.angelic.vrap:vrap:1.0.2:dev")
     runtimeOnlyNonPublishable("com.github.GTNewHorizons:Angelica:2.2.56:dev")
+    runtimeOnlyNonPublishable(rfg.deobf("maven.modrinth:euphoria-patches:1.11.7-r5.10.1-forge1.7.10"))
     runtimeOnlyNonPublishable("com.clear.clearmybackground:clearmybackground:1.0.4-1.7.10:dev")
     devOnlyNonPublishable("Midnight145:FluxLoading-1.7.10:v0.0.10:dev")
     devOnlyNonPublishable(rfg.deobf("curse.maven:custom-main-menu-226406:2264779"))

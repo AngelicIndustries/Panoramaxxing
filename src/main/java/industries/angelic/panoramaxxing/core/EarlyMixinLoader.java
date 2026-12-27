@@ -1,6 +1,6 @@
 package industries.angelic.panoramaxxing.core;
 
-import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -22,9 +22,19 @@ public final class EarlyMixinLoader implements IFMLLoadingPlugin, IEarlyMixinLoa
 
     @Override
     public List<String> getMixins(Set<String> loadedCoreMods) {
-        return FMLLaunchHandler.side()
-            .isClient() ? Arrays.asList("minecraft.MixinGuiMainMenu", "minecraft.AccessorGuiMainMenu")
-                : Collections.emptyList();
+        if (!FMLLaunchHandler.side()
+            .isClient()) return Collections.emptyList();
+        List<String> mixins = new ArrayList<>();
+        mixins.add("minecraft.MixinGuiMainMenu");
+        mixins.add("minecraft.AccessorGuiMainMenu");
+        mixins.add("minecraft.AccessorMinecraft");
+        mixins.add("minecraft.MixinEntityRenderer");
+        if (loadedCoreMods.contains("com.gtnewhorizons.angelica.loading.AngelicaTweaker")) {
+            mixins.add("angelica.MixinCeleritasWorldRenderer");
+            mixins.add("angelica.MixinTerrainCapture");
+            mixins.add("angelica.MixinRenderTargets");
+        }
+        return mixins;
     }
 
     @Override

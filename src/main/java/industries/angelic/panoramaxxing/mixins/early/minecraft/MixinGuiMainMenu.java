@@ -16,6 +16,7 @@ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 
 import industries.angelic.panoramaxxing.client.LoadingPanorama;
+import industries.angelic.panoramaxxing.client.MenuPanorama;
 import industries.angelic.panoramaxxing.client.PanoramaConfig;
 import industries.angelic.panoramaxxing.client.PanoramaRenderer;
 
@@ -45,8 +46,18 @@ public abstract class MixinGuiMainMenu extends GuiScreen {
         }
         PanoramaRenderer.updateCamera(width, height, panoramaTimer + partialTicks);
         if (!PanoramaConfig.sharpPanorama) return;
-        PanoramaRenderer.draw(mc, titlePanoramaPaths);
+        PanoramaRenderer.draw(mc, MenuPanorama.faces(titlePanoramaPaths));
         ci.cancel();
+    }
+
+    // Vanilla reads the array in drawPanorama. Angelica passes it to its renderer in renderSkybox.
+    @ModifyExpressionValue(
+        method = { "drawPanorama", "renderSkybox" },
+        at = @At(
+            value = "FIELD",
+            target = "Lnet/minecraft/client/gui/GuiMainMenu;titlePanoramaPaths:[Lnet/minecraft/util/ResourceLocation;"))
+    private ResourceLocation[] panoramaxxing$selectedFaces(ResourceLocation[] original) {
+        return MenuPanorama.faces(original);
     }
 
     @ModifyArg(

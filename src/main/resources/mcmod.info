@@ -3,7 +3,7 @@
   "name": "${modName}",
   "version": "${modVersion}",
   "mcversion": "${minecraftVersion}",
-  "description": "Draws the menu panorama at display resolution.",
+  "description": "Captures six panorama faces and controls menu panorama playback.",
   "url": "https://github.com/AngelicIndustries/Panoramaxxing",
   "authorList": ["Angelic Industries"]
 }]

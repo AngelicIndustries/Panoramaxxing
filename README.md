@@ -1,15 +1,34 @@
 # Panoramaxxing
 
-Sharp menu panoramas for Minecraft 1.7.10.
+Capture and display menu panoramas in Minecraft 1.7.10.
 
 ## Features
 
-* Draw the active resource pack's six panorama faces at display resolution.
+* Capture six square PNGs from one viewpoint at 512, 1024 or 2048 pixels per face.
+* Use a saved capture or the active resource pack's panorama at display resolution.
 * Toggle sharp rendering and the panorama gradient independently.
 * Adjust rotation speed, pitch and vertical field of view with or without blur.
 * Keep the same rotation across ClearMyBackground menus.
 * Use Custom Main Menu's panorama textures while keeping its layout, artwork and buttons.
 * Optionally show the moving panorama while FluxLoading opens a saved world.
+
+## Capture
+
+Stand still and run `/panorama` for 1024 px faces, or specify `/panorama 512` or `/panorama 2048`.
+You can also bind **Capture panorama** in Controls. Open the pause menu or press the key again
+during the two-second delay to cancel.
+
+The six files go in `panoramas/<timestamp>/` under the game directory.
+`panorama_0.png` through `panorama_5.png` face south, west, north, east, up and down.
+Wait for terrain to load. Capture uses the first-person viewpoint and includes active Angelica shaders.
+Check the joins for differences in shadows, exposure and screen-space effects.
+
+## Playback
+
+After capture, open chat and click **Use as panorama**. Run `/panorama use` to select the newest shot.
+To choose an older shot, open **Mods > Panoramaxxing > Config**, click **Menu panorama** to cycle
+through saved captures, then click **Done**. Your choice persists across restarts.
+Select **Default** or run `/panorama reset` to restore the resource pack or Custom Main Menu scene.
 
 **Sharp panorama** is off by default. Enable it under **Mods > Panoramaxxing > Config** and click **Done**.
 Set rotation to `0` to hold the current view or use a negative speed to reverse it.
