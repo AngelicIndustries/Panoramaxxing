@@ -1,0 +1,141 @@
+package industries.angelic.panoramaxxing.client;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiMainMenu;
+import net.minecraft.client.renderer.OpenGlHelper;
+import net.minecraft.client.shader.Framebuffer;
+
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL13;
+import org.lwjgl.opengl.GL30;
+import org.lwjgl.opengl.GLContext;
+
+import industries.angelic.panoramaxxing.mixins.early.minecraft.AccessorGuiMainMenu;
+
+/** Render the last menu's skybox into FluxLoading's texture without drawing over the world behind the fade. */
+public final class LoadingPanorama {
+
+    private static GuiMainMenu menu;
+    private static long lastFrame;
+    private static float partialTicks;
+    private static boolean drawing;
+    private static Framebuffer scene;
+    private static int target;
+
+    private LoadingPanorama() {}
+
+    public static void remember(GuiMainMenu current, float partial) {
+        menu = current;
+        partialTicks = partial;
+        lastFrame = Minecraft.getSystemTime();
+    }
+
+    public static boolean isDrawing() {
+        return drawing;
+    }
+
+    public static boolean isActive() {
+        return scene != null;
+    }
+
+    public static boolean canStart(Minecraft mc) {
+        return PanoramaConfig.fluxLoadingPanorama && menu != null
+            && menu.width > 0
+            && menu.height > 0
+            && mc.displayWidth > 0
+            && mc.displayHeight > 0
+            && OpenGlHelper.isFramebufferEnabled()
+            && GLContext.getCapabilities().OpenGL30;
+    }
+
+    public static boolean start(Minecraft mc, int texture) {
+        int previous = GL11.glGetInteger(GL30.GL_FRAMEBUFFER_BINDING);
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_VIEWPORT_BIT | GL11.GL_TEXTURE_BIT | GL11.GL_COLOR_BUFFER_BIT);
+        try {
+            releaseBuffers();
+            scene = new Framebuffer(mc.displayWidth, mc.displayHeight, false);
+            target = GL30.glGenFramebuffers();
+            GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, target);
+            GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, texture, 0);
+            if (GL30.glCheckFramebufferStatus(GL30.GL_FRAMEBUFFER) == GL30.GL_FRAMEBUFFER_COMPLETE) return true;
+            releaseBuffers();
+            return false;
+        } finally {
+            GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, previous);
+            GL11.glPopAttrib();
+        }
+    }
+
+    public static void draw() {
+        if (scene == null) return;
+        Minecraft mc = Minecraft.getMinecraft();
+        Framebuffer main = mc.getFramebuffer();
+        int original = main.framebufferObject;
+        int previous = GL11.glGetInteger(GL30.GL_FRAMEBUFFER_BINDING);
+        GL11.glPushAttrib(
+            GL11.GL_ENABLE_BIT | GL11.GL_VIEWPORT_BIT
+                | GL11.GL_COLOR_BUFFER_BIT
+                | GL11.GL_DEPTH_BUFFER_BIT
+                | GL11.GL_CURRENT_BIT
+                | GL11.GL_TEXTURE_BIT
+                | GL11.GL_TRANSFORM_BIT);
+        GL11.glMatrixMode(GL11.GL_PROJECTION);
+        GL11.glPushMatrix();
+        GL11.glMatrixMode(GL11.GL_MODELVIEW);
+        GL11.glPushMatrix();
+        try {
+            // Both vanilla and Angelica explicitly rebind the main framebuffer after their blur passes.
+            drawing = true;
+            main.framebufferObject = scene.framebufferObject;
+            scene.bindFramebuffer(true);
+            GL13.glActiveTexture(GL13.GL_TEXTURE0);
+            GL11.glEnable(GL11.GL_TEXTURE_2D);
+            GL11.glDisable(GL11.GL_DEPTH_TEST);
+            GL11.glDisable(GL11.GL_ALPHA_TEST);
+            GL11.glDisable(GL11.GL_SCISSOR_TEST);
+            GL11.glDisable(GL11.GL_LIGHTING);
+            GL11.glDisable(GL11.GL_FOG);
+            GL11.glMatrixMode(GL11.GL_PROJECTION);
+            GL11.glLoadIdentity();
+            GL11.glOrtho(0, menu.width, menu.height, 0, -1, 1);
+            GL11.glMatrixMode(GL11.GL_MODELVIEW);
+            GL11.glLoadIdentity();
+            float ticks = partialTicks + (Minecraft.getSystemTime() - lastFrame) / 50f;
+            ((AccessorGuiMainMenu) menu).panoramaxxing$renderSkybox(0, 0, ticks);
+            if (PanoramaConfig.titleGradient) {
+                // Gui replaces destination alpha with the gradient's opacity. Only FluxLoading should fade the scene.
+                GL11.glColorMask(true, true, true, false);
+                PanoramaGradient.draw(menu.width, menu.height);
+                GL11.glColorMask(true, true, true, true);
+            }
+            // The FluxLoading shader expects image rows in top-to-bottom order.
+            GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, target);
+            int w = scene.framebufferWidth;
+            int h = scene.framebufferHeight;
+            GL30.glBlitFramebuffer(0, 0, w, h, 0, h, w, 0, GL11.GL_COLOR_BUFFER_BIT, GL11.GL_NEAREST);
+        } finally {
+            main.framebufferObject = original;
+            drawing = false;
+            GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, previous);
+            GL11.glMatrixMode(GL11.GL_MODELVIEW);
+            GL11.glPopMatrix();
+            GL11.glMatrixMode(GL11.GL_PROJECTION);
+            GL11.glPopMatrix();
+            GL11.glPopAttrib();
+        }
+    }
+
+    public static void close() {
+        releaseBuffers();
+        menu = null;
+    }
+
+    private static void releaseBuffers() {
+        if (scene == null) return;
+        int previous = GL11.glGetInteger(GL30.GL_FRAMEBUFFER_BINDING);
+        GL30.glDeleteFramebuffers(target);
+        scene.deleteFramebuffer();
+        scene = null;
+        GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, previous);
+    }
+}

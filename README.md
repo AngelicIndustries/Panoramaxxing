@@ -5,8 +5,20 @@ Sharp menu panoramas for Minecraft 1.7.10.
 ## Features
 
 * Draw the active resource pack's six panorama faces at display resolution.
+* Toggle sharp rendering and the panorama gradient independently.
+* Adjust rotation speed, pitch and vertical field of view with or without blur.
 * Keep the same rotation across ClearMyBackground menus.
-* Leave world thumbnails and loading transitions to FluxLoading when installed.
+* Optionally show the moving panorama while FluxLoading opens a saved world.
+
+**Sharp panorama** is off by default. Enable it under **Mods > Panoramaxxing > Config** and click **Done**.
+Set rotation to `0` to hold the current view or use a negative speed to reverse it.
+With sharp rendering off, reset all three camera settings to restore the original camera motion.
+The gradient setting also applies to ClearMyBackground, AngelLib menu backgrounds and the FluxLoading panorama.
+It takes precedence over AngelLib's `milkyPanorama` without changing its saved value.
+
+**FluxLoading panorama** is off by default. Turn it on to use the menu panorama with FluxLoading's fade.
+World thumbnails stay unchanged. If the menu panorama or OpenGL 3.0 framebuffers are unavailable,
+FluxLoading keeps its usual background.
 
 ## Dependencies
 

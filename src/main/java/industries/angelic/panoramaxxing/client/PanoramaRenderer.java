@@ -9,18 +9,43 @@ import org.lwjgl.opengl.GL11;
 public final class PanoramaRenderer {
 
     private static final double NEAR = 0.05;
-    private static final double HALF_HEIGHT = NEAR * Math.tan(Math.toRadians(35.0));
-    private static final long REVOLUTION_MS = 180_000L;
-    private static final long START_MS = Minecraft.getSystemTime();
+    private static long lastDraw = Minecraft.getSystemTime();
+    private static double yaw;
+    private static float blurProjection;
+    private static boolean customCamera;
 
     private PanoramaRenderer() {}
 
+    public static void updateCamera(int width, int height, float vanillaTicks) {
+        // Advance once per skybox, not once per sample of the blur pass.
+        long now = Minecraft.getSystemTime();
+        customCamera = PanoramaConfig.customCamera();
+        yaw = customCamera ? (yaw - (now - lastDraw) * PanoramaConfig.rotationSpeed / 1000.0) % 360.0
+            : -vanillaTicks * 0.1;
+        lastDraw = now;
+        if (customCamera && !PanoramaConfig.sharpPanorama) {
+            // Vanilla and Angelica crop a 240-pixel square out of the 256-pixel blur texture.
+            double scale = 240.0 / 256.0 * height / Math.max(width, height);
+            blurProjection = (float) (2.0
+                * Math.atan(Math.tan(Math.toRadians(PanoramaConfig.verticalFov * 0.5)) / scale));
+        }
+    }
+
+    public static float blurredPitch(float original) {
+        return customCamera ? PanoramaConfig.pitch : original;
+    }
+
+    public static float blurredYaw(float original) {
+        return customCamera ? (float) yaw : original;
+    }
+
+    public static float blurredProjection(float originalRadians) {
+        return customCamera ? blurProjection : originalRadians;
+    }
+
     public static void draw(Minecraft mc, ResourceLocation[] faces) {
-        // ClearMyBackground can draw the same skybox multiple times with zero partial ticks.
-        // Derive the angle once from elapsed time, independently of GuiMainMenu instances.
-        long elapsed = (Minecraft.getSystemTime() - START_MS) % REVOLUTION_MS;
-        float yaw = -360.0f * elapsed / REVOLUTION_MS;
-        double halfWidth = HALF_HEIGHT * mc.displayWidth / mc.displayHeight;
+        double halfHeight = NEAR * Math.tan(Math.toRadians(PanoramaConfig.verticalFov * 0.5));
+        double halfWidth = halfHeight * mc.displayWidth / mc.displayHeight;
 
         GL11.glPushAttrib(
             GL11.GL_ENABLE_BIT | GL11.GL_DEPTH_BUFFER_BIT
@@ -30,15 +55,15 @@ public final class PanoramaRenderer {
         GL11.glMatrixMode(GL11.GL_PROJECTION);
         GL11.glPushMatrix();
         GL11.glLoadIdentity();
-        GL11.glFrustum(-halfWidth, halfWidth, -HALF_HEIGHT, HALF_HEIGHT, NEAR, 4.0);
+        GL11.glFrustum(-halfWidth, halfWidth, -halfHeight, halfHeight, NEAR, 4.0);
         GL11.glMatrixMode(GL11.GL_MODELVIEW);
         GL11.glPushMatrix();
         try {
             GL11.glLoadIdentity();
             // Panorama 0 faces +Z, with the top of the image at -Y.
             GL11.glRotatef(180f, 1f, 0f, 0f);
-            GL11.glRotatef(15f, 1f, 0f, 0f);
-            GL11.glRotatef(yaw, 0f, 1f, 0f);
+            GL11.glRotatef(PanoramaConfig.pitch, 1f, 0f, 0f);
+            GL11.glRotatef((float) yaw, 0f, 1f, 0f);
             GL11.glDisable(GL11.GL_DEPTH_TEST);
             GL11.glDepthMask(false);
             GL11.glDisable(GL11.GL_CULL_FACE);

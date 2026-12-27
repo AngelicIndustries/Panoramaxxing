@@ -1,5 +1,6 @@
 package industries.angelic.panoramaxxing.core;
 
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -22,7 +23,8 @@ public final class EarlyMixinLoader implements IFMLLoadingPlugin, IEarlyMixinLoa
     @Override
     public List<String> getMixins(Set<String> loadedCoreMods) {
         return FMLLaunchHandler.side()
-            .isClient() ? Collections.singletonList("minecraft.MixinGuiMainMenu") : Collections.emptyList();
+            .isClient() ? Arrays.asList("minecraft.MixinGuiMainMenu", "minecraft.AccessorGuiMainMenu")
+                : Collections.emptyList();
     }
 
     @Override

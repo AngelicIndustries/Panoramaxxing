@@ -1,0 +1,6 @@
+panoramaxxing.config.sharpPanorama=Sharp panorama
+panoramaxxing.config.titleGradient=Panorama gradient
+panoramaxxing.config.rotationSpeed=Rotation (deg/s)
+panoramaxxing.config.pitch=Pitch (deg)
+panoramaxxing.config.verticalFov=Vertical FOV (deg)
+panoramaxxing.config.fluxLoadingPanorama=FluxLoading panorama
