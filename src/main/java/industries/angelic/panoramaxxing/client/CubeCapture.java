@@ -1,5 +1,6 @@
 package industries.angelic.panoramaxxing.client;
 
+import java.awt.image.BufferedImage;
 import java.nio.IntBuffer;
 
 import net.minecraft.client.Minecraft;
@@ -21,11 +22,21 @@ import industries.angelic.panoramaxxing.mixins.early.minecraft.AccessorMinecraft
 /** Extra world passes before the normal frame. No client tick or player update runs between faces. */
 public final class CubeCapture {
 
+    private static final int SHADER_SAMPLES = 8;
     private static boolean rendering;
+    private static boolean vignetteActive;
+    private static boolean measuring;
     private static double projectionScale;
     private static int shaderFrame = -1;
+    private static int sample;
 
-    private CubeCapture() {}
+    final int[][] faces;
+    final BufferedImage vignette;
+
+    private CubeCapture(int[][] faces, BufferedImage vignette) {
+        this.faces = faces;
+        this.vignette = vignette;
+    }
 
     public static boolean isRendering() {
         return rendering;
@@ -35,12 +46,18 @@ public final class CubeCapture {
         return projectionScale;
     }
 
-    // Freeze the frame visible to GLSL. Angelica's internal frame still advances so its
-    // uniform cache and previous matrices update for every warm-up and saved pass.
+    // Replay the same jitter sequence in each direction while the shader clock stays still.
     public static int shaderFrame(int frame) {
         if (!rendering) return frame;
         if (shaderFrame == -1) shaderFrame = frame;
-        return shaderFrame;
+        return shaderFrame + sample;
+    }
+
+    // Angelica evaluates this supplier only for programs that use the vignette uniform.
+    public static boolean suppressVignette() {
+        if (!rendering) return false;
+        vignetteActive = true;
+        return !measuring;
     }
 
     private static boolean shadersActive() {
@@ -54,8 +71,10 @@ public final class CubeCapture {
         return false;
     }
 
-    static int[][] render(Minecraft mc, int outputSize, int maxSize, float partialTicks) {
+    static CubeCapture render(Minecraft mc, int outputSize, int maxSize, float partialTicks, boolean distantTerrain) {
         boolean shaders = shadersActive();
+        int passes = shaders ? SHADER_SAMPLES : distantTerrain ? 2 : 1;
+        BufferedImage vignette = null;
         int padded = outputSize + outputSize / 4;
         int size = shaders && padded <= maxSize ? padded : outputSize;
         EntityLivingBase camera = mc.renderViewEntity;
@@ -89,21 +108,30 @@ public final class CubeCapture {
                 // South, west, north, east, up, down. Keep both ends of interpolation at the same angle.
                 camera.prevRotationYaw = camera.rotationYaw = face < 4 ? face * 90 : 0;
                 camera.prevRotationPitch = camera.rotationPitch = face == 4 ? -90 : face == 5 ? 90 : 0;
-                // Give temporal effects a previous frame looking in the same direction.
-                for (int pass = 0; pass < (shaders ? 2 : 1); pass++) {
+                // Warm the new frustum for DH and give temporal shaders a matching previous frame.
+                for (int pass = 0; pass < passes; pass++) {
+                    sample = pass;
                     target.bindFramebuffer(true);
                     mc.entityRenderer.renderWorld(partialTicks, System.nanoTime() + 50_000_000L);
                 }
-                target.bindFramebuffer(false);
-                pixels.clear();
-                GL11.glReadPixels(0, 0, size, size, GL12.GL_BGRA, GL12.GL_UNSIGNED_INT_8_8_8_8_REV, pixels);
+                readPixels(target, pixels, size);
                 for (int row = size - 1; row >= 0; row--) {
                     pixels.get(faces[face], row * size, size);
                 }
+                if (face == 0 && shaders && vignetteActive) {
+                    // Repeat the last sample with the pack's vignette for a single screen-space mask.
+                    measuring = true;
+                    target.bindFramebuffer(true);
+                    mc.entityRenderer.renderWorld(partialTicks, System.nanoTime() + 50_000_000L);
+                    measuring = false;
+                    readPixels(target, pixels, size);
+                    vignette = CaptureVignette.measure(faces[face], pixels, size);
+                }
             }
-            return faces;
+            return new CubeCapture(faces, vignette);
         } finally {
             rendering = false;
+            vignetteActive = measuring = false;
             shaderFrame = -1;
             camera.rotationYaw = yaw;
             camera.prevRotationYaw = prevYaw;
@@ -123,5 +151,11 @@ public final class CubeCapture {
             GL11.glPopMatrix();
             GL11.glPopAttrib();
         }
+    }
+
+    private static void readPixels(Framebuffer target, IntBuffer pixels, int size) {
+        target.bindFramebuffer(false);
+        pixels.clear();
+        GL11.glReadPixels(0, 0, size, size, GL12.GL_BGRA, GL12.GL_UNSIGNED_INT_8_8_8_8_REV, pixels);
     }
 }

@@ -21,7 +21,7 @@ public abstract class MixinSystemTimeUniforms {
 
     @Inject(method = "addSystemTimeUniforms", at = @At("TAIL"), require = 0)
     private static void panoramaxxing$captureUniform(UniformHolder uniforms, CallbackInfo ci) {
-        uniforms.uniform1b(UniformUpdateFrequency.PER_FRAME, CaptureVignette.UNIFORM, CubeCapture::isRendering);
+        uniforms.uniform1b(UniformUpdateFrequency.PER_FRAME, CaptureVignette.UNIFORM, CubeCapture::suppressVignette);
     }
 
     @ModifyArg(
@@ -31,7 +31,7 @@ public abstract class MixinSystemTimeUniforms {
             target = "Lnet/coderbot/iris/gl/uniform/UniformHolder;uniform1i(Lnet/coderbot/iris/gl/uniform/UniformUpdateFrequency;Ljava/lang/String;Ljava/util/function/IntSupplier;)Lnet/coderbot/iris/gl/uniform/UniformHolder;"),
         index = 2,
         require = 0)
-    private static IntSupplier panoramaxxing$freezeFrame(IntSupplier frame) {
+    private static IntSupplier panoramaxxing$sampleFrame(IntSupplier frame) {
         return () -> CubeCapture.shaderFrame(frame.getAsInt());
     }
 }

@@ -21,13 +21,25 @@ during the two-second delay to cancel.
 The six files go in `panoramas/<timestamp>/` under the game directory.
 `panorama_0.png` through `panorama_5.png` face south, west, north, east, up and down.
 Wait for terrain to load. Capture uses the active camera and includes active Angelica shaders.
-With shaders on, Panoramaxxing holds shader time steady, renders each direction twice and blends
-overlapping edges and corners. The extra passes can briefly pause the game. The PNGs keep the
-requested resolution.
+With shaders on, Panoramaxxing holds shader time steady and gives each direction the same eight
+frames for temporal effects to settle. It blends overlapping edges and corners. The extra passes
+can pause the game, especially at 2048 px. The PNGs keep the requested resolution.
 
-Capture skips the vignette in BSL v10.1.8 and Complementary Reimagined and Unbound r5.10.1,
-including their Euphoria Patches 1.11.7 variants. Gameplay keeps your shader settings.
-Reflections and shadows can still vary by direction. Recapture older scenes to get the smoother joins.
+With BSL v10.1.8 and Complementary Reimagined and Unbound r5.10.1, including Euphoria Patches
+1.11.7, capture keeps the shader's vignette off the six faces. When detected, the edge shading
+is saved separately as `vignette.png`. Sharp playback applies it once across the screen.
+Gameplay keeps your shader settings. Reflections and shadows can still vary by direction.
+Recapture older scenes to use the new shading.
+
+### Distant Horizons
+
+With Distant Horizons rendering enabled, Panoramaxxing checks for pending terrain loads after
+the countdown and warms up each direction before saving it. The extra wait lasts up to five
+seconds. You can still cancel during the wait. If the queue stays busy, a chat message lets
+you know the capture will use the terrain available now.
+
+Let distant terrain generate before taking a shot in a new area. Capture does not generate
+missing terrain. Tested with Distant Horizons 3.4.1.1-GTNH.
 
 ### GTNH Freecam
 

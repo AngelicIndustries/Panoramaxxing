@@ -30,13 +30,15 @@ import cpw.mods.fml.common.gameevent.TickEvent;
 public final class PanoramaCapture extends CommandBase {
 
     private static final int DEFAULT_SIZE = 1024;
+    private static final long TERRAIN_WAIT_MS = 5000;
     private final KeyBinding key = new KeyBinding(
         "panoramaxxing.capture.key",
         Keyboard.KEY_NONE,
         "key.categories.misc");
     private EntityLivingBase pending;
     private int size;
-    private long deadline;
+    private long nextCheck;
+    private long terrainDeadline;
     private boolean saving;
 
     public static void init() {
@@ -131,7 +133,8 @@ public final class PanoramaCapture extends CommandBase {
         if (mc.theWorld == null || mc.renderViewEntity == null) return;
         pending = mc.renderViewEntity;
         size = resolution;
-        deadline = Minecraft.getSystemTime() + 2000;
+        nextCheck = Minecraft.getSystemTime() + 2000;
+        terrainDeadline = 0;
         message("start", size);
     }
 
@@ -147,11 +150,26 @@ public final class PanoramaCapture extends CommandBase {
 
     @SubscribeEvent
     public void render(TickEvent.RenderTickEvent event) {
-        if (event.phase != TickEvent.Phase.START || pending == null || Minecraft.getSystemTime() < deadline) return;
+        if (event.phase != TickEvent.Phase.START || pending == null) return;
+        long now = Minecraft.getSystemTime();
+        if (now < nextCheck) return;
         Minecraft mc = Minecraft.getMinecraft();
         if (mc.currentScreen != null || pending != mc.renderViewEntity || pending.worldObj != mc.theWorld) {
             cancel();
             return;
+        }
+        DistantTerrain terrain = DistantTerrain.status();
+        if (terrain == DistantTerrain.LOADING) {
+            if (terrainDeadline == 0) {
+                terrainDeadline = now + TERRAIN_WAIT_MS;
+                message("terrainWait");
+            }
+            // Leave normal frames running so DH can upload buffers and the player can cancel.
+            if (now < terrainDeadline) {
+                nextCheck = Math.min(now + 250, terrainDeadline);
+                return;
+            }
+            message("terrainTimeout");
         }
         pending = null;
         int maxSize = GL11.glGetInteger(GL11.GL_MAX_TEXTURE_SIZE);
@@ -161,19 +179,20 @@ public final class PanoramaCapture extends CommandBase {
         }
         try {
             int resolution = size;
-            int[][] faces = CubeCapture.render(mc, resolution, maxSize, event.renderTickTime);
+            CubeCapture capture = CubeCapture
+                .render(mc, resolution, maxSize, event.renderTickTime, terrain != DistantTerrain.OFF);
             Path root = mc.mcDataDir.toPath()
                 .resolve("panoramas");
             saving = true;
-            new Thread(() -> write(mc, root, resolution, faces), "Panoramaxxing PNG writer").start();
+            new Thread(() -> write(mc, root, resolution, capture), "Panoramaxxing PNG writer").start();
         } catch (RuntimeException e) {
             failed(e);
         }
     }
 
-    private void write(Minecraft mc, Path root, int resolution, int[][] faces) {
+    private void write(Minecraft mc, Path root, int resolution, CubeCapture capture) {
         try {
-            String name = PanoramaFiles.save(root, resolution, faces)
+            String name = PanoramaFiles.save(root, resolution, capture)
                 .getFileName()
                 .toString();
             mc.func_152344_a(() -> {

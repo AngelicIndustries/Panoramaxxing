@@ -17,6 +17,7 @@ repositories {
             }
         }
         filter {
+            includeModule("GTNewHorizons", "DistantHorizons")
             includeModule("Midnight145", "FluxLoading-1.7.10")
         }
     }

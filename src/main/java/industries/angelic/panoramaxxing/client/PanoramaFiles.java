@@ -13,7 +13,8 @@ final class PanoramaFiles {
 
     private PanoramaFiles() {}
 
-    static Path save(Path root, int size, int[][] faces) throws IOException {
+    static Path save(Path root, int size, CubeCapture capture) throws IOException {
+        int[][] faces = capture.faces;
         Files.createDirectories(root);
         String stamp = LocalDateTime.now()
             .format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HH.mm.ss"));
@@ -36,8 +37,16 @@ final class PanoramaFiles {
                     throw new IOException("No PNG writer available");
                 }
             }
+            if (capture.vignette != null && !ImageIO.write(
+                capture.vignette,
+                "PNG",
+                stage.resolve(CaptureVignette.FILE)
+                    .toFile())) {
+                throw new IOException("No PNG writer available");
+            }
             return Files.move(stage, destination);
         } catch (IOException | RuntimeException e) {
+            Files.deleteIfExists(stage.resolve(CaptureVignette.FILE));
             for (int i = 0; i < faces.length; i++) Files.deleteIfExists(stage.resolve("panorama_" + i + ".png"));
             Files.deleteIfExists(stage);
             throw e;

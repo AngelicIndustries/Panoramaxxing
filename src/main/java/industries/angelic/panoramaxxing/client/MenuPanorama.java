@@ -33,6 +33,8 @@ public final class MenuPanorama {
         .compile("[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}[.][0-9]{2}[.][0-9]{2}(_[0-9]+)?");
     private static final ResourceLocation[] FACES = new ResourceLocation[6];
     private static final FaceTexture[] TEXTURES = new FaceTexture[6];
+    private static final FaceTexture VIGNETTE = new FaceTexture();
+    private static boolean hasVignette;
     private static String loaded = DEFAULT;
 
     static {
@@ -84,6 +86,8 @@ public final class MenuPanorama {
         if (loaded.equals(name)) return true;
         if (DEFAULT.equals(name)) {
             for (FaceTexture texture : TEXTURES) texture.deleteGlTexture();
+            VIGNETTE.deleteGlTexture();
+            hasVignette = false;
             loaded = DEFAULT;
             return true;
         }
@@ -110,12 +114,33 @@ public final class MenuPanorama {
             TEXTURES[i].upload(images[i]);
             manager.loadTexture(FACES[i], TEXTURES[i]);
         }
+        hasVignette = false;
+        File mask = new File(directory, CaptureVignette.FILE);
+        if (mask.isFile()) {
+            try {
+                BufferedImage image = ImageIO.read(mask);
+                if (image != null && image.getWidth() == CaptureVignette.MASK_SIZE
+                    && image.getHeight() == CaptureVignette.MASK_SIZE) {
+                    VIGNETTE.upload(image);
+                    hasVignette = true;
+                }
+            } catch (IOException | RuntimeException e) {
+                LogManager.getLogger("Panoramaxxing")
+                    .warn("Cannot read panorama vignette {}", mask, e);
+            }
+        }
         loaded = name;
         return true;
     }
 
     public static boolean active() {
         return !DEFAULT.equals(loaded);
+    }
+
+    static boolean bindVignette() {
+        if (!hasVignette) return false;
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, VIGNETTE.getGlTextureId());
+        return true;
     }
 
     public static ResourceLocation[] faces(ResourceLocation[] original) {

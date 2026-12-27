@@ -68,6 +68,7 @@ public final class PanoramaRenderer {
 
         GL11.glPushAttrib(
             GL11.GL_ENABLE_BIT | GL11.GL_DEPTH_BUFFER_BIT
+                | GL11.GL_COLOR_BUFFER_BIT
                 | GL11.GL_CURRENT_BIT
                 | GL11.GL_TEXTURE_BIT
                 | GL11.GL_TRANSFORM_BIT);
@@ -94,6 +95,16 @@ public final class PanoramaRenderer {
             for (int face = 0; face < 6; face++) {
                 bindFace.accept(face);
                 drawFace(face);
+            }
+            if (MenuPanorama.bindVignette()) {
+                // Apply the pack's edge shading once, in screen space, after drawing the whole cube.
+                GL11.glMatrixMode(GL11.GL_PROJECTION);
+                GL11.glLoadIdentity();
+                GL11.glMatrixMode(GL11.GL_MODELVIEW);
+                GL11.glLoadIdentity();
+                GL11.glEnable(GL11.GL_BLEND);
+                GL11.glBlendFunc(GL11.GL_ZERO, GL11.GL_SRC_COLOR);
+                drawFace(0);
             }
         } finally {
             GL11.glPopMatrix();
