@@ -6,7 +6,7 @@ import org.spongepowered.asm.mixin.injection.At;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 
-import industries.angelic.panoramaxxing.client.PanoramaConfig;
+import industries.angelic.panoramaxxing.client.PanoramaGradient;
 
 @Pseudo
 @Mixin(targets = "industries.angelic.angellib.gui.PanoramaOverlayRenderer", remap = false)
@@ -18,6 +18,6 @@ public abstract class MixinLegacyPanoramaOverlay {
         at = @At(value = "FIELD", target = "Lindustries/angelic/angellib/Config;milkyPanorama:Z"),
         require = 0)
     private static boolean panoramaxxing$useMenuSetting(boolean original) {
-        return PanoramaConfig.titleGradient;
+        return PanoramaGradient.enabled();
     }
 }

@@ -13,12 +13,17 @@ public final class PanoramaGradient extends Gui {
 
     private PanoramaGradient() {}
 
+    public static boolean enabled() {
+        return PanoramaConfig.titleGradient
+            && (PanoramaRenderer.customMenu == null || PanoramaRenderer.customMenu.panoramaxxing$hasGradient());
+    }
+
     static void connectAngelLib() {
         if (!Loader.isModLoaded("angellib")) return;
         try {
             Class.forName("industries.angelic.angellib.gui.PanoramaOverlayRenderer")
                 .getMethod("setGradientEnabledProvider", BooleanSupplier.class)
-                .invoke(null, (BooleanSupplier) () -> PanoramaConfig.titleGradient);
+                .invoke(null, (BooleanSupplier) PanoramaGradient::enabled);
         } catch (NoSuchMethodException ignored) {
             // Published AngelLib 1.0.4 uses MixinLegacyPanoramaOverlay until the provider API ships.
         } catch (ReflectiveOperationException e) {

@@ -1,5 +1,7 @@
 package industries.angelic.panoramaxxing.client;
 
+import java.util.function.IntConsumer;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.util.ResourceLocation;
@@ -8,6 +10,8 @@ import org.lwjgl.opengl.GL11;
 
 public final class PanoramaRenderer {
 
+    public static CustomPanorama customMenu;
+    private static double viewYaw;
     private static final double NEAR = 0.05;
     private static long lastDraw = Minecraft.getSystemTime();
     private static double yaw;
@@ -17,11 +21,18 @@ public final class PanoramaRenderer {
     private PanoramaRenderer() {}
 
     public static void updateCamera(int width, int height, float vanillaTicks) {
+        updateCamera(width, height, vanillaTicks, 1, true);
+    }
+
+    public static void updateCamera(int width, int height, float vanillaTicks, int speed, boolean animate) {
         // Advance once per skybox, not once per sample of the blur pass.
         long now = Minecraft.getSystemTime();
         customCamera = PanoramaConfig.customCamera();
-        yaw = customCamera ? (yaw - (now - lastDraw) * PanoramaConfig.rotationSpeed / 1000.0) % 360.0
-            : -vanillaTicks * 0.1;
+        if (animate) {
+            yaw = customCamera ? (yaw - (now - lastDraw) * PanoramaConfig.rotationSpeed * speed / 1000.0) % 360.0
+                : -vanillaTicks * 0.1;
+        }
+        viewYaw = animate ? yaw : -vanillaTicks * 0.1;
         lastDraw = now;
         if (customCamera && !PanoramaConfig.sharpPanorama) {
             // Vanilla and Angelica crop a 240-pixel square out of the 256-pixel blur texture.
@@ -36,7 +47,7 @@ public final class PanoramaRenderer {
     }
 
     public static float blurredYaw(float original) {
-        return customCamera ? (float) yaw : original;
+        return customCamera ? (float) viewYaw : original;
     }
 
     public static float blurredProjection(float originalRadians) {
@@ -44,6 +55,13 @@ public final class PanoramaRenderer {
     }
 
     public static void draw(Minecraft mc, ResourceLocation[] faces) {
+        draw(
+            mc,
+            face -> mc.getTextureManager()
+                .bindTexture(faces[face]));
+    }
+
+    public static void draw(Minecraft mc, IntConsumer bindFace) {
         double halfHeight = NEAR * Math.tan(Math.toRadians(PanoramaConfig.verticalFov * 0.5));
         double halfWidth = halfHeight * mc.displayWidth / mc.displayHeight;
 
@@ -63,7 +81,7 @@ public final class PanoramaRenderer {
             // Panorama 0 faces +Z, with the top of the image at -Y.
             GL11.glRotatef(180f, 1f, 0f, 0f);
             GL11.glRotatef(PanoramaConfig.pitch, 1f, 0f, 0f);
-            GL11.glRotatef((float) yaw, 0f, 1f, 0f);
+            GL11.glRotatef((float) viewYaw, 0f, 1f, 0f);
             GL11.glDisable(GL11.GL_DEPTH_TEST);
             GL11.glDepthMask(false);
             GL11.glDisable(GL11.GL_CULL_FACE);
@@ -73,8 +91,7 @@ public final class PanoramaRenderer {
             GL11.glEnable(GL11.GL_TEXTURE_2D);
             GL11.glColor4f(1f, 1f, 1f, 1f);
             for (int face = 0; face < 6; face++) {
-                mc.getTextureManager()
-                    .bindTexture(faces[face]);
+                bindFace.accept(face);
                 drawFace(face);
             }
         } finally {

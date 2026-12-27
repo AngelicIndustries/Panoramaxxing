@@ -1,0 +1,103 @@
+package industries.angelic.panoramaxxing.mixins.late.custommainmenu;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiScreen;
+
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+
+import industries.angelic.panoramaxxing.client.CustomPanorama;
+import industries.angelic.panoramaxxing.client.LoadingPanorama;
+import industries.angelic.panoramaxxing.client.PanoramaConfig;
+import industries.angelic.panoramaxxing.client.PanoramaRenderer;
+import lumien.custommainmenu.configuration.GuiConfig;
+import lumien.custommainmenu.configuration.elements.Panorama;
+import lumien.custommainmenu.gui.GuiCustom;
+
+@Mixin(value = GuiCustom.class, remap = false)
+public abstract class MixinGuiCustom extends GuiScreen implements CustomPanorama {
+
+    @Shadow
+    public GuiConfig guiConfig;
+    @Shadow
+    private int panoramaTimer;
+
+    @Shadow
+    protected abstract void renderSkybox(int mouseX, int mouseY, float partialTicks);
+
+    @Unique
+    private long panoramaxxing$lastTick;
+
+    @Inject(method = { "drawScreen", "func_73863_a" }, at = @At("HEAD"))
+    private void panoramaxxing$selectBackground(int mouseX, int mouseY, float partialTicks, CallbackInfo ci) {
+        if (mc.theWorld != null) return;
+        PanoramaRenderer.customMenu = guiConfig.panorama == null ? null : this;
+        panoramaxxing$lastTick = Minecraft.getSystemTime();
+    }
+
+    @Override
+    public boolean panoramaxxing$hasGradient() {
+        return guiConfig.panorama != null && guiConfig.panorama.gradient;
+    }
+
+    @Override
+    public void panoramaxxing$drawBackground() {
+        // CMM only ticks the active screen. Advance its native clock while a submenu is open.
+        Panorama panorama = guiConfig.panorama;
+        long elapsed = Minecraft.getSystemTime() - panoramaxxing$lastTick;
+        int ticks = (int) (elapsed / 50L);
+        if (panorama.animate) panoramaTimer += ticks * panorama.animationSpeed;
+        panoramaxxing$lastTick += ticks * 50L;
+        renderSkybox(0, 0, (elapsed % 50L) / 50f);
+    }
+
+    @Inject(method = "renderSkybox", at = @At("HEAD"), cancellable = true)
+    private void panoramaxxing$render(int mouseX, int mouseY, float partialTicks, CallbackInfo ci) {
+        Panorama panorama = guiConfig.panorama;
+        if (panorama == null || mc.displayWidth <= 0 || mc.displayHeight <= 0) return;
+        if (!LoadingPanorama.isDrawing()) {
+            if (mc.theWorld != null) return;
+            if (PanoramaConfig.fluxLoadingPanorama) LoadingPanorama.remember(this, partialTicks);
+        }
+        float ticks = panorama.animate ? panoramaTimer + partialTicks : panorama.position;
+        PanoramaRenderer.updateCamera(width, height, ticks, panorama.animationSpeed, panorama.animate);
+        if (!PanoramaConfig.sharpPanorama) return;
+        PanoramaRenderer.draw(mc, face -> panorama.locations[face].bind());
+        ci.cancel();
+    }
+
+    @ModifyExpressionValue(
+        method = { "drawScreen", "func_73863_a" },
+        at = @At(value = "FIELD", target = "Llumien/custommainmenu/configuration/elements/Panorama;gradient:Z"))
+    private boolean panoramaxxing$gradient(boolean enabled) {
+        return enabled && PanoramaConfig.titleGradient;
+    }
+
+    @ModifyArg(
+        method = "drawPanorama",
+        at = @At(value = "INVOKE", target = "Llumien/custommainmenu/util/GlStateManager;rotate(FFFF)V", ordinal = 2),
+        index = 0)
+    private float panoramaxxing$pitch(float angle) {
+        return PanoramaRenderer.blurredPitch(angle);
+    }
+
+    @ModifyArg(
+        method = "drawPanorama",
+        at = @At(value = "INVOKE", target = "Llumien/custommainmenu/util/GlStateManager;rotate(FFFF)V", ordinal = 3),
+        index = 0)
+    private float panoramaxxing$yaw(float angle) {
+        return PanoramaRenderer.blurredYaw(angle);
+    }
+
+    @ModifyExpressionValue(method = "drawPanorama", at = @At(value = "CONSTANT", args = "floatValue=120.0"))
+    private float panoramaxxing$projection(float degrees) {
+        return (float) Math.toDegrees(PanoramaRenderer.blurredProjection((float) Math.toRadians(degrees)));
+    }
+}

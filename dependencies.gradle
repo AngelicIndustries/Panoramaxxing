@@ -17,5 +17,6 @@ dependencies {
     runtimeOnlyNonPublishable("com.github.GTNewHorizons:Angelica:2.2.56:dev")
     runtimeOnlyNonPublishable("com.clear.clearmybackground:clearmybackground:1.0.4-1.7.10:dev")
     devOnlyNonPublishable("Midnight145:FluxLoading-1.7.10:v0.0.10:dev")
+    devOnlyNonPublishable(rfg.deobf("curse.maven:custom-main-menu-226406:2264779"))
     runtimeOnlyNonPublishable(rfg.deobf("curse.maven:catalogue-vintage-1465746:8384975"))
 }

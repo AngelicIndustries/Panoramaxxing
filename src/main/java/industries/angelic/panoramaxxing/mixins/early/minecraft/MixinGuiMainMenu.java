@@ -35,6 +35,12 @@ public abstract class MixinGuiMainMenu extends GuiScreen {
         if (mc.displayWidth <= 0 || mc.displayHeight <= 0) return;
         if (!LoadingPanorama.isDrawing()) {
             if (mc.theWorld != null) return;
+            if (mc.currentScreen instanceof GuiMainMenu) PanoramaRenderer.customMenu = null;
+            if (PanoramaRenderer.customMenu != null) {
+                PanoramaRenderer.customMenu.panoramaxxing$drawBackground();
+                ci.cancel();
+                return;
+            }
             if (PanoramaConfig.fluxLoadingPanorama) LoadingPanorama.remember((GuiMainMenu) (Object) this, partialTicks);
         }
         PanoramaRenderer.updateCamera(width, height, panoramaTimer + partialTicks);

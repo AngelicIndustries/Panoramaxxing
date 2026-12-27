@@ -9,7 +9,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import industries.angelic.panoramaxxing.client.PanoramaConfig;
 import industries.angelic.panoramaxxing.client.PanoramaGradient;
 
 // AngelLib provides this draw call itself when installed.
@@ -19,7 +18,7 @@ public abstract class MixinClientHelper {
 
     @Inject(method = "renderPanorama", at = @At("RETURN"))
     private static void panoramaxxing$drawGradient(Minecraft mc, CallbackInfo ci) {
-        if (!PanoramaConfig.titleGradient) return;
+        if (!PanoramaGradient.enabled()) return;
         ScaledResolution size = new ScaledResolution(mc, mc.displayWidth, mc.displayHeight);
         PanoramaGradient.draw(size.getScaledWidth(), size.getScaledHeight());
     }

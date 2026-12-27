@@ -1,7 +1,7 @@
 package industries.angelic.panoramaxxing.client;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiMainMenu;
+import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.shader.Framebuffer;
 
@@ -15,7 +15,7 @@ import industries.angelic.panoramaxxing.mixins.early.minecraft.AccessorGuiMainMe
 /** Render the last menu's skybox into FluxLoading's texture without drawing over the world behind the fade. */
 public final class LoadingPanorama {
 
-    private static GuiMainMenu menu;
+    private static GuiScreen menu;
     private static long lastFrame;
     private static float partialTicks;
     private static boolean drawing;
@@ -24,7 +24,7 @@ public final class LoadingPanorama {
 
     private LoadingPanorama() {}
 
-    public static void remember(GuiMainMenu current, float partial) {
+    public static void remember(GuiScreen current, float partial) {
         menu = current;
         partialTicks = partial;
         lastFrame = Minecraft.getSystemTime();
@@ -39,6 +39,8 @@ public final class LoadingPanorama {
     }
 
     public static boolean canStart(Minecraft mc) {
+        // A CMM reload can replace the last panorama with an image-only menu.
+        if (menu instanceof CustomPanorama && menu != PanoramaRenderer.customMenu) return false;
         return PanoramaConfig.fluxLoadingPanorama && menu != null
             && menu.width > 0
             && menu.height > 0
@@ -101,8 +103,12 @@ public final class LoadingPanorama {
             GL11.glMatrixMode(GL11.GL_MODELVIEW);
             GL11.glLoadIdentity();
             float ticks = partialTicks + (Minecraft.getSystemTime() - lastFrame) / 50f;
-            ((AccessorGuiMainMenu) menu).panoramaxxing$renderSkybox(0, 0, ticks);
-            if (PanoramaConfig.titleGradient) {
+            if (menu instanceof CustomPanorama) {
+                ((CustomPanorama) menu).panoramaxxing$drawBackground();
+            } else {
+                ((AccessorGuiMainMenu) menu).panoramaxxing$renderSkybox(0, 0, ticks);
+            }
+            if (PanoramaGradient.enabled()) {
                 // Gui replaces destination alpha with the gradient's opacity. Only FluxLoading should fade the scene.
                 GL11.glColorMask(true, true, true, false);
                 PanoramaGradient.draw(menu.width, menu.height);
