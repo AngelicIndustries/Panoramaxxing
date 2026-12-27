@@ -25,26 +25,38 @@ import org.lwjgl.opengl.GLContext;
 
 import industries.angelic.panoramaxxing.Panoramaxxing;
 
-/** Six private texture slots. Resource packs and Custom Main Menu keep their original locations. */
+/** Keep preview textures separate so closing a preview never has to reload the current menu. */
 public final class MenuPanorama {
 
     static final String DEFAULT = "Default";
     private static final Pattern NAME = Pattern
         .compile("[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}[.][0-9]{2}[.][0-9]{2}(_[0-9]+)?");
-    private static final ResourceLocation[] FACES = new ResourceLocation[6];
-    private static final FaceTexture[] TEXTURES = new FaceTexture[6];
-    private static final FaceTexture VIGNETTE = new FaceTexture();
-    private static boolean hasVignette;
-    private static String loaded = DEFAULT;
+    private static MenuPanorama selected = new MenuPanorama("capture");
+    static MenuPanorama preview = new MenuPanorama("preview");
 
-    static {
+    private final ResourceLocation[] faces = new ResourceLocation[6];
+    private final FaceTexture[] textures = new FaceTexture[6];
+    private final FaceTexture vignette = new FaceTexture();
+    private boolean hasVignette;
+    private String loaded = DEFAULT;
+
+    private MenuPanorama(String slot) {
         for (int i = 0; i < 6; i++) {
-            FACES[i] = new ResourceLocation(Panoramaxxing.MODID, "capture/face_" + i);
-            TEXTURES[i] = new FaceTexture();
+            faces[i] = new ResourceLocation(Panoramaxxing.MODID, slot + "/face_" + i);
+            textures[i] = new FaceTexture();
         }
     }
 
-    private MenuPanorama() {}
+    static void applyPreview() {
+        MenuPanorama previous = selected;
+        selected = preview;
+        preview = previous;
+        PanoramaConfig.select(selected.loaded);
+    }
+
+    private static MenuPanorama displayed() {
+        return PanoramaRenderer.preview == null ? selected : preview;
+    }
 
     private static File root() {
         return new File(Minecraft.getMinecraft().mcDataDir, "panoramas");
@@ -75,7 +87,6 @@ public final class MenuPanorama {
 
     static void prepare() {
         String name = PanoramaConfig.selection();
-        if (loaded.equals(name)) return;
         if (!load(name)) {
             PanoramaConfig.select(DEFAULT);
             load(DEFAULT);
@@ -83,10 +94,14 @@ public final class MenuPanorama {
     }
 
     static boolean load(String name) {
+        return selected.read(name);
+    }
+
+    boolean read(String name) {
         if (loaded.equals(name)) return true;
         if (DEFAULT.equals(name)) {
-            for (FaceTexture texture : TEXTURES) texture.deleteGlTexture();
-            VIGNETTE.deleteGlTexture();
+            for (FaceTexture texture : textures) texture.deleteGlTexture();
+            vignette.deleteGlTexture();
             hasVignette = false;
             loaded = DEFAULT;
             return true;
@@ -111,8 +126,8 @@ public final class MenuPanorama {
         TextureManager manager = Minecraft.getMinecraft()
             .getTextureManager();
         for (int i = 0; i < images.length; i++) {
-            TEXTURES[i].upload(images[i]);
-            manager.loadTexture(FACES[i], TEXTURES[i]);
+            textures[i].upload(images[i]);
+            manager.loadTexture(faces[i], textures[i]);
         }
         hasVignette = false;
         File mask = new File(directory, CaptureVignette.FILE);
@@ -121,7 +136,7 @@ public final class MenuPanorama {
                 BufferedImage image = ImageIO.read(mask);
                 if (image != null && image.getWidth() == CaptureVignette.MASK_SIZE
                     && image.getHeight() == CaptureVignette.MASK_SIZE) {
-                    VIGNETTE.upload(image);
+                    vignette.upload(image);
                     hasVignette = true;
                 }
             } catch (IOException | RuntimeException e) {
@@ -134,23 +149,23 @@ public final class MenuPanorama {
     }
 
     public static boolean active() {
-        return !DEFAULT.equals(loaded);
+        return !DEFAULT.equals(displayed().loaded);
     }
 
     static boolean bindVignette() {
-        if (!hasVignette) return false;
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, VIGNETTE.getGlTextureId());
+        if (!displayed().hasVignette) return false;
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, displayed().vignette.getGlTextureId());
         return true;
     }
 
     public static ResourceLocation[] faces(ResourceLocation[] original) {
-        return active() ? FACES : original;
+        return active() ? displayed().faces : original;
     }
 
     public static void bind(int index) {
         Minecraft.getMinecraft()
             .getTextureManager()
-            .bindTexture(FACES[index]);
+            .bindTexture(displayed().faces[index]);
     }
 
     private static final class FaceTexture extends AbstractTexture {

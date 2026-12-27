@@ -26,8 +26,11 @@ public final class EarlyMixinLoader implements IFMLLoadingPlugin, IEarlyMixinLoa
             .isClient()) return Collections.emptyList();
         List<String> mixins = new ArrayList<>();
         mixins.add("minecraft.MixinGuiMainMenu");
+        mixins.add("minecraft.AccessorGuiAchievement");
+        mixins.add("minecraft.MixinGuiChat");
         mixins.add("minecraft.AccessorGuiMainMenu");
         mixins.add("minecraft.AccessorMinecraft");
+        mixins.add("minecraft.MixinScreenshotKey");
         mixins.add("minecraft.MixinEntityRenderer");
         mixins.add("minecraft.MixinRenderManager");
         if (loadedCoreMods.contains("com.gtnewhorizons.angelica.loading.AngelicaTweaker")) {

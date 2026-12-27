@@ -11,6 +11,7 @@ import org.lwjgl.opengl.GL11;
 public final class PanoramaRenderer {
 
     public static CustomPanorama customMenu;
+    static PanoramaPreview preview;
     private static double viewYaw;
     private static final double NEAR = 0.05;
     private static long lastDraw = Minecraft.getSystemTime();
@@ -36,22 +37,28 @@ public final class PanoramaRenderer {
         viewYaw = animate ? yaw : -vanillaTicks * 0.1;
         lastDraw = now;
         if (customCamera && !PanoramaConfig.sharpPanorama) {
-            // Vanilla and Angelica crop a 240-pixel square out of the 256-pixel blur texture.
-            double scale = 240.0 / 256.0 * height / Math.max(width, height);
-            blurProjection = (float) (2.0
-                * Math.atan(Math.tan(Math.toRadians(PanoramaConfig.verticalFov * 0.5)) / scale));
+            blurProjection = projection(width, height, PanoramaConfig.verticalFov);
         }
     }
 
+    private static float projection(int width, int height, float fov) {
+        // Vanilla and Angelica crop a 240-pixel square out of the 256-pixel blur texture.
+        double scale = 240.0 / 256.0 * height / Math.max(width, height);
+        return (float) (2.0 * Math.atan(Math.tan(Math.toRadians(fov * 0.5)) / scale));
+    }
+
     public static float blurredPitch(float original) {
+        if (preview != null) return preview.pitch;
         return customCamera ? PanoramaConfig.pitch : original;
     }
 
     public static float blurredYaw(float original) {
+        if (preview != null) return preview.yaw;
         return customCamera ? (float) viewYaw : original;
     }
 
     public static float blurredProjection(float originalRadians) {
+        if (preview != null) return projection(preview.width, preview.height, preview.fov);
         return customCamera ? blurProjection : originalRadians;
     }
 
@@ -63,7 +70,8 @@ public final class PanoramaRenderer {
     }
 
     public static void draw(Minecraft mc, IntConsumer bindFace) {
-        double halfHeight = NEAR * Math.tan(Math.toRadians(PanoramaConfig.verticalFov * 0.5));
+        float fov = preview == null ? PanoramaConfig.verticalFov : preview.fov;
+        double halfHeight = NEAR * Math.tan(Math.toRadians(fov * 0.5));
         double halfWidth = halfHeight * mc.displayWidth / mc.displayHeight;
 
         GL11.glPushAttrib(
@@ -82,8 +90,8 @@ public final class PanoramaRenderer {
             GL11.glLoadIdentity();
             // Panorama 0 faces +Z, with the top of the image at -Y.
             GL11.glRotatef(180f, 1f, 0f, 0f);
-            GL11.glRotatef(PanoramaConfig.pitch, 1f, 0f, 0f);
-            GL11.glRotatef((float) viewYaw, 0f, 1f, 0f);
+            GL11.glRotatef(preview == null ? PanoramaConfig.pitch : preview.pitch, 1f, 0f, 0f);
+            GL11.glRotatef(preview == null ? (float) viewYaw : preview.yaw, 0f, 1f, 0f);
             GL11.glDisable(GL11.GL_DEPTH_TEST);
             GL11.glDepthMask(false);
             GL11.glDisable(GL11.GL_CULL_FACE);

@@ -71,7 +71,8 @@ public final class CubeCapture {
         return false;
     }
 
-    static CubeCapture render(Minecraft mc, int outputSize, int maxSize, float partialTicks, boolean distantTerrain) {
+    static CubeCapture render(Minecraft mc, int outputSize, int maxSize, float partialTicks, boolean distantTerrain,
+        CaptureToast toast) {
         boolean shaders = shadersActive();
         int passes = shaders ? SHADER_SAMPLES : distantTerrain ? 2 : 1;
         BufferedImage vignette = null;
@@ -105,6 +106,7 @@ public final class CubeCapture {
             projectionScale = (double) size / outputSize;
             rendering = true;
             for (int face = 0; face < 6; face++) {
+                toast.rendering(main, width, height, face);
                 // South, west, north, east, up, down. Keep both ends of interpolation at the same angle.
                 camera.prevRotationYaw = camera.rotationYaw = face < 4 ? face * 90 : 0;
                 camera.prevRotationPitch = camera.rotationPitch = face == 4 ? -90 : face == 5 ? 90 : 0;
