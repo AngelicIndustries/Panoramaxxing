@@ -41,6 +41,16 @@ you know the capture will use the terrain available now.
 Let distant terrain generate before taking a shot in a new area. Capture does not generate
 missing terrain. Tested with Distant Horizons 3.4.1.1-GTNH.
 
+### Supernova
+
+After the countdown, capture checks loaded chunks around the camera for unfinished Supernova
+lighting. Supernova and Distant Horizons share the same five-second wait. If lighting is still
+changing when time runs out, a chat message warns you and the shot uses the current light.
+
+For colored light, install ChunkAPI alongside Supernova. Check the scene in game first, since
+shader packs can change how colored light appears. The dev client includes Supernova 0.1.3
+and ChunkAPI 0.8.4.
+
 ### GTNH Freecam
 
 With [GTNH Freecam](https://github.com/GTNewHorizons/Freecam) installed, tap **F4** to fly the camera.

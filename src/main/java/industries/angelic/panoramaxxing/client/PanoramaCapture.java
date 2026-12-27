@@ -30,7 +30,7 @@ import cpw.mods.fml.common.gameevent.TickEvent;
 public final class PanoramaCapture extends CommandBase {
 
     private static final int DEFAULT_SIZE = 1024;
-    private static final long TERRAIN_WAIT_MS = 5000;
+    private static final long SETTLE_WAIT_MS = 5000;
     private final KeyBinding key = new KeyBinding(
         "panoramaxxing.capture.key",
         Keyboard.KEY_NONE,
@@ -38,7 +38,7 @@ public final class PanoramaCapture extends CommandBase {
     private EntityLivingBase pending;
     private int size;
     private long nextCheck;
-    private long terrainDeadline;
+    private long settleDeadline;
     private boolean saving;
 
     public static void init() {
@@ -134,7 +134,7 @@ public final class PanoramaCapture extends CommandBase {
         pending = mc.renderViewEntity;
         size = resolution;
         nextCheck = Minecraft.getSystemTime() + 2000;
-        terrainDeadline = 0;
+        settleDeadline = 0;
         message("start", size);
     }
 
@@ -159,17 +159,19 @@ public final class PanoramaCapture extends CommandBase {
             return;
         }
         DistantTerrain terrain = DistantTerrain.status();
-        if (terrain == DistantTerrain.LOADING) {
-            if (terrainDeadline == 0) {
-                terrainDeadline = now + TERRAIN_WAIT_MS;
-                message("terrainWait");
+        boolean lighting = SupernovaLighting.pending(pending, mc.gameSettings.renderDistanceChunks);
+        if (terrain == DistantTerrain.LOADING || lighting) {
+            if (settleDeadline == 0) {
+                settleDeadline = now + SETTLE_WAIT_MS;
+                message(lighting ? "lightingWait" : "terrainWait");
             }
-            // Leave normal frames running so DH can upload buffers and the player can cancel.
-            if (now < terrainDeadline) {
-                nextCheck = Math.min(now + 250, terrainDeadline);
+            // Leave normal frames running for light updates, terrain uploads and cancellation.
+            if (now < settleDeadline) {
+                nextCheck = Math.min(now + 250, settleDeadline);
                 return;
             }
-            message("terrainTimeout");
+            if (lighting) message("lightingTimeout");
+            if (terrain == DistantTerrain.LOADING) message("terrainTimeout");
         }
         pending = null;
         int maxSize = GL11.glGetInteger(GL11.GL_MAX_TEXTURE_SIZE);
