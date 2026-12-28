@@ -50,6 +50,11 @@ public abstract class MixinGuiCustom extends GuiScreen implements CustomPanorama
     }
 
     @Override
+    public void panoramaxxing$drawPreview() {
+        renderSkybox(0, 0, 0);
+    }
+
+    @Override
     public void panoramaxxing$drawBackground() {
         // CMM only ticks the active screen. Advance its native clock while a submenu is open.
         Panorama panorama = guiConfig.panorama;
@@ -65,7 +70,10 @@ public abstract class MixinGuiCustom extends GuiScreen implements CustomPanorama
         Panorama panorama = guiConfig.panorama;
         if (panorama == null || mc.displayWidth <= 0 || mc.displayHeight <= 0) return;
         if (!LoadingPanorama.isDrawing()) {
-            if (mc.theWorld != null) return;
+            if (mc.theWorld != null) {
+                if (PanoramaRenderer.drawSharpPreview(mc)) ci.cancel();
+                return;
+            }
             if (PanoramaConfig.fluxLoadingPanorama) LoadingPanorama.remember(this, partialTicks);
         }
         float ticks = panorama.animate ? panoramaTimer + partialTicks : panorama.position;

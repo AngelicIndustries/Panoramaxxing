@@ -38,6 +38,8 @@ public final class MenuPanorama {
     private final FaceTexture[] textures = new FaceTexture[6];
     private final FaceTexture vignette = new FaceTexture();
     private boolean hasVignette;
+    PanoramaFrame frame;
+    int faceSize;
     private String loaded = DEFAULT;
 
     private MenuPanorama(String slot) {
@@ -52,6 +54,22 @@ public final class MenuPanorama {
         selected = preview;
         preview = previous;
         PanoramaConfig.select(selected.loaded);
+    }
+
+    static PanoramaFrame selectedFrame() {
+        return selected.frame;
+    }
+
+    boolean saveFrame(PanoramaFrame value) {
+        try {
+            PanoramaFrame.write(new File(root(), loaded), value);
+            frame = value;
+            return true;
+        } catch (IOException e) {
+            LogManager.getLogger("Panoramaxxing")
+                .error("Cannot save frame for {}", loaded, e);
+            return false;
+        }
     }
 
     private static MenuPanorama displayed() {
@@ -103,6 +121,7 @@ public final class MenuPanorama {
             for (FaceTexture texture : textures) texture.deleteGlTexture();
             vignette.deleteGlTexture();
             hasVignette = false;
+            frame = null;
             loaded = DEFAULT;
             return true;
         }
@@ -144,6 +163,8 @@ public final class MenuPanorama {
                     .warn("Cannot read panorama vignette {}", mask, e);
             }
         }
+        faceSize = images[0].getWidth();
+        frame = PanoramaFrame.read(directory);
         loaded = name;
         return true;
     }

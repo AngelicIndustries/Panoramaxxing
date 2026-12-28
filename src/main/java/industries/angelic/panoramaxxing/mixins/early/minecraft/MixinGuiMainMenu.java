@@ -35,7 +35,10 @@ public abstract class MixinGuiMainMenu extends GuiScreen {
     private void panoramaxxing$drawSkybox(int mouseX, int mouseY, float partialTicks, CallbackInfo ci) {
         if (mc.displayWidth <= 0 || mc.displayHeight <= 0) return;
         if (!LoadingPanorama.isDrawing()) {
-            if (mc.theWorld != null) return;
+            if (mc.theWorld != null) {
+                if (PanoramaRenderer.drawSharpPreview(mc)) ci.cancel();
+                return;
+            }
             if (mc.currentScreen instanceof GuiMainMenu) PanoramaRenderer.customMenu = null;
             if (PanoramaRenderer.customMenu != null) {
                 PanoramaRenderer.customMenu.panoramaxxing$drawBackground();

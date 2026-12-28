@@ -12,6 +12,8 @@ public final class PanoramaRenderer {
 
     public static CustomPanorama customMenu;
     static PanoramaPreview preview;
+    private static PanoramaFrame frame;
+    private static boolean restart;
     private static double viewYaw;
     private static final double NEAR = 0.05;
     private static long lastDraw = Minecraft.getSystemTime();
@@ -21,6 +23,17 @@ public final class PanoramaRenderer {
 
     private PanoramaRenderer() {}
 
+    static void leaveWorld() {
+        // Restart once on returning to the title, never when opening a submenu.
+        restart = true;
+    }
+
+    public static boolean drawSharpPreview(Minecraft mc) {
+        if (preview == null || !PanoramaConfig.sharpPanorama) return false;
+        draw(mc, MenuPanorama::bind);
+        return true;
+    }
+
     public static void updateCamera(int width, int height, float vanillaTicks) {
         updateCamera(width, height, vanillaTicks, 1, true);
     }
@@ -29,16 +42,29 @@ public final class PanoramaRenderer {
         MenuPanorama.prepare();
         // Advance once per skybox, not once per sample of the blur pass.
         long now = Minecraft.getSystemTime();
-        customCamera = PanoramaConfig.customCamera();
+        PanoramaFrame next = MenuPanorama.selectedFrame();
+        if (restart || next != frame) {
+            restart = false;
+            frame = next;
+            yaw = frame == null ? 0 : frame.yaw;
+            lastDraw = now;
+        }
+        customCamera = frame != null || PanoramaConfig.customCamera();
         if (animate) {
             yaw = customCamera ? (yaw - (now - lastDraw) * PanoramaConfig.rotationSpeed * speed / 1000.0) % 360.0
                 : -vanillaTicks * 0.1;
         }
-        viewYaw = animate ? yaw : -vanillaTicks * 0.1;
+        viewYaw = yaw;
+        if (!animate) viewYaw = frame == null ? -vanillaTicks * 0.1 : frame.yaw;
         lastDraw = now;
         if (customCamera && !PanoramaConfig.sharpPanorama) {
-            blurProjection = projection(width, height, PanoramaConfig.verticalFov);
+            blurProjection = projection(width, height, verticalFov());
         }
+    }
+
+    private static float verticalFov() {
+        if (preview != null) return preview.fov;
+        return frame == null ? PanoramaConfig.verticalFov : frame.fov;
     }
 
     private static float projection(int width, int height, float fov) {
@@ -49,6 +75,7 @@ public final class PanoramaRenderer {
 
     public static float blurredPitch(float original) {
         if (preview != null) return preview.pitch;
+        if (frame != null) return frame.pitch;
         return customCamera ? PanoramaConfig.pitch : original;
     }
 
@@ -70,8 +97,7 @@ public final class PanoramaRenderer {
     }
 
     public static void draw(Minecraft mc, IntConsumer bindFace) {
-        float fov = preview == null ? PanoramaConfig.verticalFov : preview.fov;
-        double halfHeight = NEAR * Math.tan(Math.toRadians(fov * 0.5));
+        double halfHeight = NEAR * Math.tan(Math.toRadians(verticalFov() * 0.5));
         double halfWidth = halfHeight * mc.displayWidth / mc.displayHeight;
 
         GL11.glPushAttrib(
@@ -90,7 +116,7 @@ public final class PanoramaRenderer {
             GL11.glLoadIdentity();
             // Panorama 0 faces +Z, with the top of the image at -Y.
             GL11.glRotatef(180f, 1f, 0f, 0f);
-            GL11.glRotatef(preview == null ? PanoramaConfig.pitch : preview.pitch, 1f, 0f, 0f);
+            GL11.glRotatef(blurredPitch(PanoramaConfig.pitch), 1f, 0f, 0f);
             GL11.glRotatef(preview == null ? (float) viewYaw : preview.yaw, 0f, 1f, 0f);
             GL11.glDisable(GL11.GL_DEPTH_TEST);
             GL11.glDepthMask(false);

@@ -16,6 +16,7 @@ import net.minecraftforge.client.ClientCommandHandler;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.client.event.RenderHandEvent;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.world.WorldEvent;
 
 import org.apache.logging.log4j.LogManager;
 import org.lwjgl.opengl.GL11;
@@ -114,6 +115,11 @@ public final class PanoramaCapture extends CommandBase {
             default:
                 throw new WrongUsageException(getCommandUsage(sender));
         }
+    }
+
+    @SubscribeEvent
+    public void unload(WorldEvent.Unload event) {
+        if (event.world.isRemote) PanoramaRenderer.leaveWorld();
     }
 
     @SubscribeEvent

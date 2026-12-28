@@ -10,11 +10,21 @@ panoramaxxing.capture.usage=/panorama [512|1024|2048|cancel|preview [name]|use [
 panoramaxxing.config.menuPanorama=Menu panorama
 panoramaxxing.config.hideSelfInFreecam=Hide self in Freecam
 
-panoramaxxing.preview.sharp=View: Sharp
-panoramaxxing.preview.menu=View: Menu
+panoramaxxing.preview.title=Review Panorama
+panoramaxxing.preview.details=%1$s   |   %2$sx%2$s per face
+panoramaxxing.preview.menuOn=Menu UI: ON
+panoramaxxing.preview.menuOff=Menu UI: OFF
 panoramaxxing.preview.hint=Drag to look   |   Scroll to zoom   |   FOV %s
 panoramaxxing.preview.reset=Reset view
-panoramaxxing.preview.apply=Use as panorama
+panoramaxxing.preview.apply=Set as Main Menu
+panoramaxxing.preview.inspect=Inspect
+panoramaxxing.preview.useView=Use this view
+panoramaxxing.preview.defaults=Defaults
+panoramaxxing.preview.play=Play
+panoramaxxing.preview.stop=Stop
+panoramaxxing.preview.camera=Yaw %s   |   Pitch %s   |   FOV %s
+panoramaxxing.preview.automatic=Menu defaults
+panoramaxxing.preview.failed=Cannot save view
 
 panoramaxxing.toast.creating=Creating panorama...
 panoramaxxing.toast.saved=Panorama saved

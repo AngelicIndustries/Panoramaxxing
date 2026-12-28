@@ -6,6 +6,7 @@ Capture and display menu panoramas in Minecraft 1.7.10.
 
 * Capture six square PNGs from one viewpoint at 512, 1024 or 2048 pixels per face.
 * Inspect a capture in a draggable 360-degree preview before leaving the world.
+* Frame each shot behind the title logo and buttons before applying it.
 * Use a saved capture or the active resource pack's panorama at display resolution.
 * Toggle sharp rendering and the panorama gradient independently.
 * Adjust rotation speed, pitch and vertical field of view with or without blur.
@@ -74,10 +75,20 @@ The **Panorama applied** confirmation closes automatically after 2.6 seconds. Op
 click **Preview** or **Use**. Returning from preview keeps the popup. Click the red **X** to dismiss it.
 After dismissing it, run `/panorama preview` for the newest shot or `/panorama preview <timestamp>` for a specific one.
 
-Drag to look around and scroll to zoom. **Reset view** restores the starting view. Switch
-**View** between sharp inspection and menu playback to check motion, blur and gradient.
-**Back** or **Esc** keeps the current selection. **Use as panorama** applies the saved images.
-Dragging and zooming only change the preview.
+**Review Panorama** shows the shot behind the vanilla or Custom Main Menu buttons. You can
+drag across them without activating them. Scroll to zoom. **Menu UI** hides or shows the
+logo and buttons. **Stop** returns to the opening angle. **Play** previews rotation.
+
+* **Inspect** opens a full-size sharp view. Drag and zoom, then choose **Use this view**
+  to bring that angle back to review. **Back** or **Esc** leaves your draft unchanged.
+* **Set as Main Menu** applies the shot. If you adjusted the view, it saves the opening yaw,
+  pitch and FOV in `panoramas/<timestamp>/frame.properties`. Playback keeps the opening angle.
+* **Defaults** followed by **Set as Main Menu** clears this shot's saved view.
+* **Back** or **Esc** from review keeps the saved images and discards pending edits.
+
+A saved view overrides the global pitch and FOV for that shot. Rotation speed, sharp rendering
+and gradients follow your menu settings. Static menus disable Play. Image-only Custom Main Menu
+layouts have no panorama to preview, so Menu UI stays off.
 
 ## Playback
 
