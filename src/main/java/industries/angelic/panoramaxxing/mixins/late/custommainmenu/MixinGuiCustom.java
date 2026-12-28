@@ -17,6 +17,7 @@ import industries.angelic.panoramaxxing.client.CustomPanorama;
 import industries.angelic.panoramaxxing.client.LoadingPanorama;
 import industries.angelic.panoramaxxing.client.MenuPanorama;
 import industries.angelic.panoramaxxing.client.PanoramaConfig;
+import industries.angelic.panoramaxxing.client.PanoramaPack;
 import industries.angelic.panoramaxxing.client.PanoramaRenderer;
 import lumien.custommainmenu.configuration.GuiConfig;
 import lumien.custommainmenu.configuration.elements.Panorama;
@@ -42,6 +43,13 @@ public abstract class MixinGuiCustom extends GuiScreen implements CustomPanorama
         if (mc.theWorld != null) return;
         PanoramaRenderer.customMenu = guiConfig.panorama == null ? null : this;
         panoramaxxing$lastTick = Minecraft.getSystemTime();
+    }
+
+    @Override
+    public boolean panoramaxxing$usesPackFaces() {
+        String path = ((AccessorPanorama) guiConfig.panorama).panoramaxxing$images();
+        String vanilla = PanoramaPack.FACE + "%c.png";
+        return vanilla.equals(path) || ("minecraft:" + vanilla).equals(path);
     }
 
     @Override
@@ -78,7 +86,7 @@ public abstract class MixinGuiCustom extends GuiScreen implements CustomPanorama
         }
         float ticks = panorama.animate ? panoramaTimer + partialTicks : panorama.position;
         PanoramaRenderer.updateCamera(width, height, ticks, panorama.animationSpeed, panorama.animate);
-        if (!PanoramaConfig.sharpPanorama) return;
+        if (!PanoramaRenderer.sharp()) return;
         if (MenuPanorama.active()) PanoramaRenderer.draw(mc, MenuPanorama::bind);
         else PanoramaRenderer.draw(mc, face -> panorama.locations[face].bind());
         ci.cancel();
@@ -102,7 +110,7 @@ public abstract class MixinGuiCustom extends GuiScreen implements CustomPanorama
         method = { "drawScreen", "func_73863_a" },
         at = @At(value = "FIELD", target = "Llumien/custommainmenu/configuration/elements/Panorama;gradient:Z"))
     private boolean panoramaxxing$gradient(boolean enabled) {
-        return enabled && PanoramaConfig.titleGradient;
+        return enabled && PanoramaRenderer.gradient();
     }
 
     @ModifyArg(

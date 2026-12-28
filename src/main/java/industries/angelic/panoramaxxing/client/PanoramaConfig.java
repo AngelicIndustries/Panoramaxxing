@@ -33,7 +33,11 @@ public final class PanoramaConfig {
     static int verticalFov = DEFAULT_FOV;
 
     static boolean customCamera() {
-        return sharpPanorama || rotationSpeed != DEFAULT_SPEED || pitch != DEFAULT_PITCH || verticalFov != DEFAULT_FOV;
+        return customCamera(sharpPanorama, rotationSpeed);
+    }
+
+    static boolean customCamera(boolean sharp, double speed) {
+        return sharp || speed != DEFAULT_SPEED || pitch != DEFAULT_PITCH || verticalFov != DEFAULT_FOV;
     }
 
     private PanoramaConfig() {}

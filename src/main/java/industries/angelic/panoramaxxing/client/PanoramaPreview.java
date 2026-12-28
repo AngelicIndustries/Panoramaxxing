@@ -12,7 +12,8 @@ import org.lwjgl.input.Mouse;
 final class PanoramaPreview extends GuiScreen {
 
     private static final String PREFIX = "panoramaxxing.preview.";
-    private static final int APPLY = 0, MENU = 1, PLAY = 2, DEFAULTS = 3, BACK = 4, INSPECT = 5, USE_VIEW = 6;
+    private static final int APPLY = 0, MENU = 1, PLAY = 2, DEFAULTS = 3, BACK = 4, INSPECT = 5, USE_VIEW = 6,
+        EXPORT = 7;
     private final String name;
     private final PanoramaFrame playerView;
     private final ReviewPanel panel = new ReviewPanel();
@@ -21,6 +22,7 @@ final class PanoramaPreview extends GuiScreen {
     private boolean menuUi = true;
     private boolean playback;
     private boolean inspecting;
+    private boolean exporting;
     private boolean dirty;
     private boolean failed;
     private boolean dragging;
@@ -64,6 +66,7 @@ final class PanoramaPreview extends GuiScreen {
 
     @Override
     public void initGui() {
+        exporting = false;
         layout = MenuLayout.current();
         if (layout != null) layout.resize(mc, width, height);
         panel.resize(mc, width, height);
@@ -114,6 +117,7 @@ final class PanoramaPreview extends GuiScreen {
         buttonList.add(new GuiButton(DEFAULTS, x, y, 52 + extra, 20, text("defaults")));
         buttonList.add(new GuiButton(BACK, x + 56 + extra, y, 34 + extra, 20, I18n.format("gui.back")));
         buttonList.add(new GuiButton(INSPECT, width - 68, 2, 62, 20, text("inspect")));
+        buttonList.add(new GuiButton(EXPORT, 6, 2, 62, 20, text("export")));
     }
 
     @Override
@@ -142,6 +146,10 @@ final class PanoramaPreview extends GuiScreen {
     @Override
     protected void actionPerformed(GuiButton button) {
         switch (button.id) {
+            case EXPORT:
+                exporting = true;
+                mc.displayGuiScreen(new PanoramaExport(this, name, opening));
+                break;
             case APPLY:
                 if (dirty && !MenuPanorama.preview.saveFrame(opening)) {
                     failed = true;
@@ -185,7 +193,7 @@ final class PanoramaPreview extends GuiScreen {
     @Override
     public void onGuiClosed() {
         panel.close();
-        MenuPanorama.preview.read(MenuPanorama.DEFAULT);
+        if (!exporting) MenuPanorama.preview.read(MenuPanorama.DEFAULT);
     }
 
     private boolean overImage(int x, int y) {

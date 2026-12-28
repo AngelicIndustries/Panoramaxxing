@@ -76,11 +76,11 @@ public final class MenuPanorama {
         return PanoramaRenderer.preview == null ? selected : preview;
     }
 
-    private static File root() {
+    static File root() {
         return new File(Minecraft.getMinecraft().mcDataDir, "panoramas");
     }
 
-    private static File face(File dir, int index) {
+    static File face(File dir, int index) {
         return new File(dir, "panorama_" + index + ".png");
     }
 

@@ -7,5 +7,7 @@ public interface CustomPanorama {
 
     void panoramaxxing$drawPreview();
 
+    boolean panoramaxxing$usesPackFaces();
+
     boolean panoramaxxing$hasGradient();
 }

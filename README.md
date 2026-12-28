@@ -7,6 +7,7 @@ Capture and display menu panoramas in Minecraft 1.7.10.
 * Capture six square PNGs from one viewpoint at 512, 1024 or 2048 pixels per face.
 * Inspect a capture in a draggable 360-degree preview before leaving the world.
 * Frame each shot behind the title logo and buttons before applying it.
+* Export a capture as a Java Edition resource pack.
 * Use a saved capture or the active resource pack's panorama at display resolution.
 * Toggle sharp rendering and the panorama gradient independently.
 * Adjust rotation speed, pitch and vertical field of view with or without blur.
@@ -89,6 +90,28 @@ logo and buttons. **Stop** returns to the opening angle. **Play** previews rotat
 A saved view overrides the global pitch and FOV for that shot. Rotation speed, sharp rendering
 and gradients follow your menu settings. Static menus disable Play. Image-only Custom Main Menu
 layouts have no panorama to preview, so Menu UI stays off.
+
+## Export a resource pack
+
+Open **Review Panorama** with `/panorama preview` and click **Export**. Enter a pack name and
+description, then click **Export ZIP**. **Open Folder** shows
+the result in `resourcepacks/`. Repeated names get a numbered suffix. Export keeps the local
+selection and saved view intact.
+
+Every export is a universal Java Edition pack with a 128x128 icon and the original six PNGs
+at the vanilla title screen paths. It uses format 1 and declares support through Java 26.4.1.
+Java 1.9 through 1.20.1 may display a version warning.
+
+**Include Panoramaxxing settings** adds `assets/panoramaxxing/panorama.json` and the capture's
+`vignette.png` if present. Version 1 stores the draft opening view, rotation in degrees per
+second, sharp rendering and gradient. Playback does not change the exported angle. **Defaults**
+omits the camera so the recipient's usual pitch and FOV apply. Other clients can use the six
+images on their own.
+
+Enable the ZIP in **Options > Resource Packs**. A local capture takes priority. Run
+`/panorama reset` to see the pack. Panoramaxxing reads settings only from the pack supplying
+all six visible faces, including when Custom Main Menu uses the vanilla paths. Disabling the
+pack restores your settings. The pack never edits the Forge config.
 
 ## Playback
 

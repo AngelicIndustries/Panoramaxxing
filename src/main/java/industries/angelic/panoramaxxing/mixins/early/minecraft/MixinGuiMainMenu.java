@@ -48,7 +48,7 @@ public abstract class MixinGuiMainMenu extends GuiScreen {
             if (PanoramaConfig.fluxLoadingPanorama) LoadingPanorama.remember((GuiMainMenu) (Object) this, partialTicks);
         }
         PanoramaRenderer.updateCamera(width, height, panoramaTimer + partialTicks);
-        if (!PanoramaConfig.sharpPanorama) return;
+        if (!PanoramaRenderer.sharp()) return;
         PanoramaRenderer.draw(mc, MenuPanorama.faces(titlePanoramaPaths));
         ci.cancel();
     }
@@ -95,6 +95,6 @@ public abstract class MixinGuiMainMenu extends GuiScreen {
         require = 2)
     private boolean panoramaxxing$showGradient(GuiMainMenu menu, int left, int top, int right, int bottom,
         int startColor, int endColor) {
-        return PanoramaConfig.titleGradient;
+        return PanoramaRenderer.gradient();
     }
 }

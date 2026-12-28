@@ -14,7 +14,7 @@ public final class PanoramaGradient extends Gui {
     private PanoramaGradient() {}
 
     public static boolean enabled() {
-        return PanoramaConfig.titleGradient
+        return PanoramaRenderer.gradient()
             && (PanoramaRenderer.customMenu == null || PanoramaRenderer.customMenu.panoramaxxing$hasGradient());
     }
 

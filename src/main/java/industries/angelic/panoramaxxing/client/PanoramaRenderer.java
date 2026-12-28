@@ -23,6 +23,24 @@ public final class PanoramaRenderer {
 
     private PanoramaRenderer() {}
 
+    private static PanoramaPack pack() {
+        if (preview != null || MenuPanorama.active()
+            || (customMenu != null && !customMenu.panoramaxxing$usesPackFaces())) {
+            return PanoramaPack.EMPTY;
+        }
+        return PanoramaPack.loaded;
+    }
+
+    public static boolean sharp() {
+        Boolean value = pack().sharp;
+        return value == null ? PanoramaConfig.sharpPanorama : value;
+    }
+
+    public static boolean gradient() {
+        Boolean value = pack().gradient;
+        return value == null ? PanoramaConfig.titleGradient : value;
+    }
+
     static void leaveWorld() {
         // Restart once on returning to the title, never when opening a submenu.
         restart = true;
@@ -42,22 +60,23 @@ public final class PanoramaRenderer {
         MenuPanorama.prepare();
         // Advance once per skybox, not once per sample of the blur pass.
         long now = Minecraft.getSystemTime();
-        PanoramaFrame next = MenuPanorama.selectedFrame();
+        PanoramaPack overrides = pack();
+        PanoramaFrame next = overrides.frame == null ? MenuPanorama.selectedFrame() : overrides.frame;
+        double rotation = overrides.speed == null ? PanoramaConfig.rotationSpeed : overrides.speed;
         if (restart || next != frame) {
             restart = false;
             frame = next;
             yaw = frame == null ? 0 : frame.yaw;
             lastDraw = now;
         }
-        customCamera = frame != null || PanoramaConfig.customCamera();
+        customCamera = frame != null || PanoramaConfig.customCamera(sharp(), rotation);
         if (animate) {
-            yaw = customCamera ? (yaw - (now - lastDraw) * PanoramaConfig.rotationSpeed * speed / 1000.0) % 360.0
-                : -vanillaTicks * 0.1;
+            yaw = customCamera ? (yaw - (now - lastDraw) * rotation * speed / 1000.0) % 360.0 : -vanillaTicks * 0.1;
         }
         viewYaw = yaw;
         if (!animate) viewYaw = frame == null ? -vanillaTicks * 0.1 : frame.yaw;
         lastDraw = now;
-        if (customCamera && !PanoramaConfig.sharpPanorama) {
+        if (customCamera && !sharp()) {
             blurProjection = projection(width, height, verticalFov());
         }
     }
@@ -130,7 +149,7 @@ public final class PanoramaRenderer {
                 bindFace.accept(face);
                 drawFace(face);
             }
-            if (MenuPanorama.bindVignette()) {
+            if (MenuPanorama.bindVignette() || pack().bindMask()) {
                 // Apply the pack's edge shading once, in screen space, after drawing the whole cube.
                 GL11.glMatrixMode(GL11.GL_PROJECTION);
                 GL11.glLoadIdentity();
