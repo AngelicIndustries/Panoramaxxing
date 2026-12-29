@@ -28,7 +28,15 @@ final class PanoramaImport extends PanoramaScroll {
     private static final int TOP = 32, FOOTER = 78;
     private final PanoramaGallery gallery;
     private final File source;
-    private final boolean duplicate;
+
+    private enum Mode {
+        PACKS,
+        FILE,
+        DUPLICATE,
+        ACTIVE_PACK
+    }
+
+    private final Mode mode;
     private final Path root = MenuPanorama.root()
         .toPath();
     private final ExecutorService worker = Executors.newSingleThreadExecutor(task -> {
@@ -55,15 +63,19 @@ final class PanoramaImport extends PanoramaScroll {
 
     // A null source browses the installed resource packs. Otherwise inspect just the chosen file.
     PanoramaImport(PanoramaGallery gallery, File source) {
-        this(gallery, source, false);
+        this(gallery, source, source == null ? Mode.PACKS : Mode.FILE);
     }
 
     static PanoramaImport duplicate(PanoramaGallery gallery, String name) {
-        return new PanoramaImport(gallery, new File(MenuPanorama.root(), name), true);
+        return new PanoramaImport(gallery, new File(MenuPanorama.root(), name), Mode.DUPLICATE);
     }
 
-    private PanoramaImport(PanoramaGallery gallery, File source, boolean duplicate) {
-        this.duplicate = duplicate;
+    static PanoramaImport fromActivePack(PanoramaGallery gallery, File file) {
+        return new PanoramaImport(gallery, file, Mode.ACTIVE_PACK);
+    }
+
+    private PanoramaImport(PanoramaGallery gallery, File source, Mode mode) {
+        this.mode = mode;
         this.gallery = gallery;
         this.source = source;
         play.pauseIcon = true;
@@ -74,11 +86,11 @@ final class PanoramaImport extends PanoramaScroll {
     }
 
     private boolean listVisible() {
-        return source == null || packs.size() > 1;
+        return mode == Mode.PACKS || packs.size() > 1;
     }
 
     private boolean retryFile() {
-        return !duplicate && source != null && error != null && background == null && packs.size() <= 1;
+        return mode == Mode.FILE && error != null && background == null && packs.size() <= 1;
     }
 
     @Override
@@ -86,9 +98,11 @@ final class PanoramaImport extends PanoramaScroll {
         if (scan == null && packs.isEmpty() && error == null) {
             File folder = mc.getResourcePackRepository()
                 .getDirResourcepacks();
-            scan = worker.submit(() -> {
-                if (duplicate) return PackImporter.local(source);
-                return source == null ? PackImporter.scan(folder) : PackImporter.inspectAll(source);
+            scan = worker.submit(() -> switch (mode) {
+                case PACKS -> PackImporter.scan(folder);
+                case FILE -> PackImporter.inspectAll(source);
+                case ACTIVE_PACK -> PackImporter.mainScene(source);
+                case DUPLICATE -> PackImporter.local(source);
             });
         }
         Keyboard.enableRepeatEvents(true);
@@ -144,7 +158,7 @@ final class PanoramaImport extends PanoramaScroll {
         PackImporter.Entry entry = packs.get(index);
         error = entry.size > ImportImages.MAX_SIZE ? text("large") : null;
         if (error == null) preview = worker.submit(() -> PackImporter.preview(entry));
-        name.setText(duplicate ? copyName() : PackImporter.suggest(entry, root));
+        name.setText(mode == Mode.DUPLICATE ? copyName() : PackImporter.suggest(entry, root));
         name.setFocused(true);
         name.setCursorPositionEnd();
         name.setSelectionPos(0);
@@ -181,7 +195,8 @@ final class PanoramaImport extends PanoramaScroll {
             downsample.enabled = back.enabled;
         }
         create.enabled = back.enabled && (retryFile() || (background != null && PanoramaFiles.validName(value())));
-        create.displayString = retryFile() ? text("chooseAgain") : duplicate ? text("duplicateAction") : text("action");
+        create.displayString = retryFile() ? text("chooseAgain")
+            : mode == Mode.DUPLICATE ? text("duplicateAction") : text("action");
         visibility.hidden = hidden || showMenu;
         visibility.visible = background != null && copy == null;
         play.visible = menu.visible = visibility.visible;
@@ -356,7 +371,7 @@ final class PanoramaImport extends PanoramaScroll {
 
         drawCenteredString(
             fontRendererObj,
-            text(duplicate ? "duplicateTitle" : source == null ? "packTitle" : "fileTitle"),
+            text(mode == Mode.DUPLICATE ? "duplicateTitle" : mode == Mode.FILE ? "fileTitle" : "packTitle"),
             mid,
             12,
             0xFFFFFF);

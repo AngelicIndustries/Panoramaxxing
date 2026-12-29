@@ -1,5 +1,6 @@
 package industries.angelic.panoramaxxing.client;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -8,6 +9,7 @@ import java.util.List;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.IResourcePack;
+import net.minecraft.client.resources.ResourcePackRepository;
 import net.minecraft.util.ResourceLocation;
 
 import org.apache.logging.log4j.LogManager;
@@ -18,6 +20,7 @@ import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
 
 import industries.angelic.panoramaxxing.Panoramaxxing;
+import industries.angelic.panoramaxxing.mixins.early.minecraft.AccessorResourcePackEntry;
 
 /** Resource pack overrides are scoped to the six textures that supplied them. */
 public final class PanoramaPack {
@@ -30,6 +33,27 @@ public final class PanoramaPack {
 
     final PanoramaSettings settings = new PanoramaSettings();
     private boolean mask;
+    File source;
+    static final ResourceLocation[] FACES = new ResourceLocation[6];
+    static {
+        for (int i = 0; i < FACES.length; i++) FACES[i] = new ResourceLocation(FACE + i + ".png");
+    }
+
+    public static boolean locked() {
+        return loaded.source != null;
+    }
+
+    private static File enabledFile(IResourcePack pack) {
+        // Only user-selected packs lock the gallery. Minecraft, mods and server packs can also supply textures.
+        ResourcePackRepository repository = Minecraft.getMinecraft()
+            .getResourcePackRepository();
+        if (repository != null) {
+            for (ResourcePackRepository.Entry entry : repository.getRepositoryEntries()) {
+                if (entry.getResourcePack() == pack) return ((AccessorResourcePackEntry) entry).panoramaxxing$file();
+            }
+        }
+        return null;
+    }
 
     private PanoramaPack() {}
 
@@ -84,10 +108,24 @@ public final class PanoramaPack {
         return value.getAsBoolean();
     }
 
-    static PanoramaPack read(InputStream input) {
-        JsonObject root = new JsonParser()
-            .parse(new InputStreamReader(ByteStreams.limit(input, 16384), StandardCharsets.UTF_8))
+    private static JsonObject readObject(InputStream input) {
+        return new JsonParser().parse(new InputStreamReader(ByteStreams.limit(input, 16384), StandardCharsets.UTF_8))
             .getAsJsonObject();
+    }
+
+    static PanoramaFrame readImmersiveView(InputStream input) {
+        JsonObject view = readObject(input);
+        // Immersive Panoramas captures face 0 at the player's yaw. Applying that yaw again would turn twice.
+        number(view, "yaw", -Float.MAX_VALUE, Float.MAX_VALUE);
+        float pitch = (float) number(view, "pitch", -90, 90);
+        float fov = (float) number(view, "fov", 0, 180);
+        // Zero means that the world FOV was unavailable. Its menu then falls back to 85 degrees.
+        if (fov == 0 || fov == 180) fov = 85;
+        return new PanoramaFrame(0, pitch, Math.max(20, Math.min(120, fov)));
+    }
+
+    static PanoramaPack read(InputStream input) {
+        JsonObject root = readObject(input);
         number(root, "version", 1, 1);
         PanoramaPack pack = new PanoramaPack();
         if (root.has("camera")) {
@@ -157,17 +195,24 @@ public final class PanoramaPack {
         PanoramaBlur.reload();
         loaded = EMPTY;
         try {
-            IResourcePack pack = owner(packs, new ResourceLocation(FACE + "0.png"));
-            if (pack == null || !pack.resourceExists(SETTINGS)) return;
-            for (int i = 1; i < 6; i++) {
-                if (owner(packs, new ResourceLocation(FACE + i + ".png")) != pack) return;
+            IResourcePack pack = owner(packs, FACES[0]);
+            if (pack == null) return;
+            for (int i = 1; i < FACES.length; i++) {
+                if (owner(packs, FACES[i]) != pack) return;
             }
-            try (InputStream input = pack.getInputStream(SETTINGS)) {
-                PanoramaPack settings = read(input);
-                settings.mask = owner(packs, MASK) == pack;
-                loaded = settings;
+            PanoramaPack current = new PanoramaPack();
+            if (pack.resourceExists(SETTINGS)) {
+                try (InputStream input = pack.getInputStream(SETTINGS)) {
+                    current = read(input);
+                    current.mask = owner(packs, MASK) == pack;
+                } catch (IOException | RuntimeException invalid) {
+                    LogManager.getLogger("Panoramaxxing")
+                        .warn("Ignoring invalid panorama settings", invalid);
+                }
             }
-        } catch (IOException | RuntimeException e) {
+            current.source = enabledFile(pack);
+            loaded = current;
+        } catch (RuntimeException e) {
             LogManager.getLogger("Panoramaxxing")
                 .warn("Ignoring invalid panorama pack settings", e);
         }

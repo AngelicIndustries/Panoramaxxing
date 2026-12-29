@@ -125,9 +125,10 @@ public final class MenuPanorama {
     static void prepare() {
         if (firstMenu) {
             firstMenu = false;
-            if (PanoramaConfig.shuffleEnabled()) Favourites.shuffle();
+            if (!PanoramaPack.locked() && PanoramaConfig.shuffleEnabled()) Favourites.shuffle();
         }
-        String name = PanoramaConfig.selection();
+        // Leave the local preference intact so disabling the pack restores it.
+        String name = PanoramaPack.locked() ? DEFAULT : PanoramaConfig.selection();
         if (!load(name)) {
             PanoramaConfig.select(DEFAULT);
             load(DEFAULT);
@@ -243,7 +244,7 @@ public final class MenuPanorama {
     public static void bind(int index) {
         Minecraft.getMinecraft()
             .getTextureManager()
-            .bindTexture(displayed().faces[index]);
+            .bindTexture(faces(PanoramaPack.FACES)[index]);
     }
 
     private static final class FaceTexture extends AbstractTexture {

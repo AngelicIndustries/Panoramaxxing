@@ -124,7 +124,7 @@ public final class PanoramaConfig {
                 CATEGORY,
                 "menuPanorama",
                 MenuPanorama.DEFAULT,
-                "Choose a saved capture. Default restores the resource pack or Custom Main Menu scene.")
+                "Choose a local capture. An enabled panorama resource pack takes priority.")
             .setLanguageKey(PREFIX + "menuPanorama");
         shuffle = config.get(
             CATEGORY,

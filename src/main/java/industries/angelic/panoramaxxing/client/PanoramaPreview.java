@@ -1,6 +1,7 @@
 package industries.angelic.panoramaxxing.client;
 
-import java.util.Arrays;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.IntConsumer;
 
 import net.minecraft.client.Minecraft;
@@ -40,7 +41,7 @@ final class PanoramaPreview extends GuiScreen {
     private final ReviewPanel panel = new ReviewPanel();
     private MenuLayout layout;
     final PlaybackButton playButton = new PlaybackButton(PLAY);
-    private GuiButton resetSpeed, save, undo, redo;
+    private GuiButton resetSpeed, save, undo, redo, apply;
     private final PanoramaHistory history;
     private long savedUntil;
     private boolean menuUi = true;
@@ -242,7 +243,9 @@ final class PanoramaPreview extends GuiScreen {
         int exportWidth = Math.min(54 + extra, 46 + (width - 320) / 2);
         int exportX = width - 60 - exportWidth;
         int applyWidth = Math.min(102 + extra, exportX - 126);
-        buttonList.add(new GuiButton(APPLY, exportX - 4 - applyWidth, y, applyWidth, 20, text("apply")));
+        apply = new GuiButton(APPLY, exportX - 4 - applyWidth, y, applyWidth, 20, text("apply"));
+        apply.enabled = !PanoramaPack.locked();
+        buttonList.add(apply);
         buttonList.add(new GuiButton(EXPORT, exportX, y, exportWidth, 20, text("export")));
         toolControls(28);
     }
@@ -501,6 +504,7 @@ final class PanoramaPreview extends GuiScreen {
                 break;
             case SAVE:
             case APPLY:
+                if (button.id == APPLY && PanoramaPack.locked()) return;
                 failed = settings.differsFrom(MenuPanorama.preview.settings)
                     && !MenuPanorama.preview.saveSettings(settings);
                 if (failed) return;
@@ -744,6 +748,7 @@ final class PanoramaPreview extends GuiScreen {
             drawRect(0, height - 44, width, height, 0xA0000000);
             drawCenteredString(fontRendererObj, text("hint", Math.round(fov)), width / 2, height - 39, 0xFFFFFF);
         } else {
+            apply.enabled = !PanoramaPack.locked();
             panel.draw(mc, width, height);
             // A continuous drag is a single change. Also catch edits returned by the colour picker.
             if (!Mouse.isButtonDown(0) && !dragging) history.record(settings);
@@ -758,7 +763,14 @@ final class PanoramaPreview extends GuiScreen {
             GuiButton button = controlAt(mouseX, mouseY);
             String hint = editingEffects() ? effects.hint(button, mouseX, mouseY) : null;
             if (hint != null) drawCreativeTabHoveringText(hint, mouseX, mouseY);
-            else if (button == undo) drawCreativeTabHoveringText(text("undo"), mouseX, mouseY);
+            else if (button == apply && !apply.enabled) {
+                String locked = I18n.format("panoramaxxing.gallery.locked");
+                drawHoveringText(
+                    PanoramaGallery.nameTooltip(fontRendererObj, locked, mouseX, width),
+                    mouseX,
+                    mouseY,
+                    fontRendererObj);
+            } else if (button == undo) drawCreativeTabHoveringText(text("undo"), mouseX, mouseY);
             else if (button == redo) drawCreativeTabHoveringText(text("redo"), mouseX, mouseY);
             else if (button != null && button.id == DEFAULTS)
                 drawCreativeTabHoveringText(text("defaults"), mouseX, mouseY);
@@ -767,11 +779,10 @@ final class PanoramaPreview extends GuiScreen {
                 mouseX,
                 mouseY);
             else if (button != null && button.id == EXPORT) {
-                drawHoveringText(
-                    Arrays.asList(PanoramaFiles.displayName(name), text("details", MenuPanorama.preview.faceSize)),
-                    width - 4,
-                    height - 40,
-                    fontRendererObj);
+                List<String> lines = new ArrayList<>(
+                    PanoramaGallery.nameTooltip(fontRendererObj, PanoramaFiles.displayName(name), mouseX, width));
+                lines.add(text("details", MenuPanorama.preview.faceSize));
+                drawHoveringText(lines, mouseX, mouseY, fontRendererObj);
             }
         }
     }

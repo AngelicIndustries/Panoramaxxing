@@ -80,10 +80,16 @@ Dates come from `panorama_0.png` so editing a shot keeps its place. The gear ope
 the same settings as **Mods > Panoramaxxing > Config**. If Carbon Config overrides the
 Forge screen, the gear opens Carbon too. Turn off **Main menu button** to hide the painting.
 
-Each thumbnail shows the saved opening view or a crop of the front face. The active local capture has a
+Each thumbnail shows the saved opening view or a crop of the front face. The active panorama has a
 green border. The mouse wheel scrolls smoothly by half a row per notch. Drag the scrollbar
 to move directly to a position. Click a thumbnail to review it.
 **Back** or **Esc** from review returns to the same position in the gallery.
+
+An enabled panorama resource pack takes the first tile, marked **Active** with a lock.
+Click it for **Resourcepacks** to change the pack selection. Its menu offers only
+**Duplicate**, which opens Import with the visible scene selected. The pack tile is
+read-only and cannot be starred. Local captures remain editable and exportable.
+**Set as Panorama** is disabled while the pack controls the menu.
 
 Click the star on a thumbnail to add or remove a favourite. The star in the gallery header
 switches between all panoramas and favourites. **Shuffle on start** is off by default.
@@ -108,7 +114,7 @@ Without the mod or with it disabled, the gallery uses its built-in wheel animati
 Click the folder between the star and the gear in **Panorama Gallery**.
 
 - **Import from Resourcepack** lists installed ZIPs and folders, including disabled packs.
-- **Import from File** opens a file picker for an external ZIP or one face of a six-PNG set.
+- **Import from File** accepts an external ZIP, one PNG face or an Immersive Panoramas `view.json`.
 
 Select a scene if the pack contains several. Drag the background to look around.
 The three bottom-right buttons stay visible during the preview.
@@ -134,7 +140,14 @@ scene. Preview thumbnails and hardware texture limits do not change saved files.
 For loose files, select any `panorama_0.png` through `panorama_5.png` or
 `face_0.png` through `face_5.png`. The importer finds the five matching files
 in the same folder and suggests the folder name. Loose imports use your default
-camera and effects.
+camera and effects unless the capture includes a saved view.
+
+For **Immersive Panoramas**, choose `view.json` or any `panorama_*.png` in the
+same capture folder. Both open with the saved pitch and field of view (limited
+to 20-120 degrees). The first face already points in the player's direction,
+so the editor shows yaw 0. Camera bobbing and world identifiers stay out of the
+local copy. If `view.json` is missing or unreadable, choose a PNG to import
+with the default camera. The `face_*.png` set always uses the default camera.
 
 Resource packs store their faces at `assets/minecraft/textures/gui/title/background/panorama_0.png` through
 `panorama_5.png`. Panoramaxxing also imports its optional camera, motion, effects and
@@ -203,17 +216,19 @@ second, optional idle motion, blur, colour filter, both strengths and gradient. 
 omits the camera so the recipient's usual pitch and FOV apply. Other clients can use the six
 images on their own.
 
-Enable the ZIP in **Options > Resource Packs**. A local capture takes priority. Run
-`/panorama reset` to see the pack. Panoramaxxing reads settings only from the pack supplying
-all six visible faces, including when Custom Main Menu uses the vanilla paths. Disabling the
-pack restores your settings. The pack never edits the Forge config.
+Enable the ZIP in **Options > Resource Packs**. The enabled pack supplying all six
+visible vanilla faces takes priority over the local selection and startup shuffle.
+Normal pack order applies. The pack can supply its own camera and effects but does
+not need a `panorama.json`. Missing settings use your configured defaults.
+Disabling the last panorama pack restores your saved local selection.
 
 ## Playback
 
 Run `/panorama use` to select the newest shot or `/panorama use <name>` for a specific one.
 To choose an older shot, open **Mods > Panoramaxxing > Config**, click **Menu panorama** to cycle
 through saved captures, then click **Done**. Your choice persists across restarts.
-Select **Default** or run `/panorama reset` to restore the resource pack or Custom Main Menu scene.
+Select **Default** or run `/panorama reset` to clear the local selection.
+While a panorama pack is active, `/panorama use` leaves the selection unchanged.
 
 Open **Mods > Panoramaxxing > Config** and choose **Blur strength** (0 to 100) and
 **Blur type** (Vanilla, Gaussian, Box or Blur Legacy when available). Click **Done** to apply. Strength `0` draws the
@@ -291,7 +306,7 @@ icon sheet by Meduris and Speiger (Apache-2.0).
 The preview toggle uses the original Iris widget sheet and button layout from
 [Angelica](https://github.com/GTNewHorizons/Angelica) 2.2.56 (LGPL-3.0).
 
-The tile menu icon comes from Packed Packs via [Vintage Packed Packs](https://github.com/JackOfNoneTrades/VintagePackedPacks)
+The tile menu and lock icons come from Packed Packs via [Vintage Packed Packs](https://github.com/JackOfNoneTrades/VintagePackedPacks)
 ([MIT notice](src/main/resources/assets/panoramaxxing/third_party_licenses/packed-packs-MIT.txt)).
 The standalone M was rendered in Blockbench with Ewan Howell's Minecraft Title Generator,
 using Minecraft Ten and Cracked Old (Pixelated) by Yanuar Mohendra and ShrimpSnail.

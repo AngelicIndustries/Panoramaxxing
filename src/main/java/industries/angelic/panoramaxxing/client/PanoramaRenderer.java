@@ -30,7 +30,7 @@ public final class PanoramaRenderer {
 
     private static PanoramaPack pack() {
         if (preview != null || MenuPanorama.active()
-            || (customMenu != null && !customMenu.panoramaxxing$usesPackFaces())) {
+            || (customMenu != null && !PanoramaPack.locked() && !customMenu.panoramaxxing$usesPackFaces())) {
             return PanoramaPack.EMPTY;
         }
         return PanoramaPack.loaded;

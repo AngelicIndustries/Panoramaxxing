@@ -18,7 +18,7 @@ final class CaptureSetup extends GuiScreen {
     private GuiTextField name;
     private String requested;
     private boolean finished;
-    private GuiButton take, cancel;
+    private GuiButton take, cancel, apply;
     private boolean leftHeld, polledCancel;
     private int size = 1024;
 
@@ -81,10 +81,13 @@ final class CaptureSetup extends GuiScreen {
 
     private void statusButtons() {
         buttonList.clear();
+        apply = null;
         int x = width / 2 - 112, y = (height - STATUS_HEIGHT) / 2;
         if (progress.saved() != null) {
             buttonList.add(new GuiButton(REVIEW, x, y + 104, 92, 20, text("review")));
-            buttonList.add(new GuiButton(APPLY, x + 96, y + 104, 128, 20, I18n.format("panoramaxxing.preview.apply")));
+            apply = new GuiButton(APPLY, x + 96, y + 104, 128, 20, I18n.format("panoramaxxing.preview.apply"));
+            apply.enabled = !PanoramaPack.locked();
+            buttonList.add(apply);
         }
         String label = I18n.format(progress.busy() ? "gui.cancel" : "gui.done");
         cancel = new GuiButton(CANCEL, width / 2 - 75, y + 128, 150, 20, label);
@@ -212,7 +215,16 @@ final class CaptureSetup extends GuiScreen {
             String value = percent + "%";
             drawString(fontRendererObj, value, x + 224 - fontRendererObj.getStringWidth(value), y + 91, 0xFFFFFF);
         }
+        if (apply != null) apply.enabled = !PanoramaPack.locked();
         super.drawScreen(mouseX, mouseY, 0);
+        if (apply != null && !apply.enabled && apply.func_146115_a()) {
+            String locked = I18n.format("panoramaxxing.gallery.locked");
+            drawHoveringText(
+                PanoramaGallery.nameTooltip(fontRendererObj, locked, mouseX, width),
+                mouseX,
+                mouseY,
+                fontRendererObj);
+        }
     }
 
     @Override

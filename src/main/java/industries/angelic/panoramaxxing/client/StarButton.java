@@ -33,7 +33,14 @@ final class StarButton extends GuiButton {
         } finally {
             GL11.glPopMatrix();
         }
-        drawStar(mc, xPosition + 5, yPosition + 5, filtered, field_146123_n);
+        // The 9px icon needs 3.5px of padding inside the 16px button.
+        GL11.glPushMatrix();
+        try {
+            GL11.glTranslatef(xPosition + 5.5f, yPosition + 5.5f, 0);
+            drawStar(mc, 0, 0, filtered, field_146123_n);
+        } finally {
+            GL11.glPopMatrix();
+        }
     }
 
     static void drawStar(Minecraft mc, int x, int y, boolean active, boolean hovered) {

@@ -173,6 +173,10 @@ public final class PanoramaCapture extends CommandBase {
 
     void use(String name) {
         if (pending != null || writer != null) return;
+        if (PanoramaPack.locked() && !MenuPanorama.DEFAULT.equals(name)) {
+            notice("locked");
+            return;
+        }
         if (!MenuPanorama.load(name)) {
             notice("invalid");
             return;

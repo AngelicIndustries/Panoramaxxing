@@ -9,6 +9,7 @@ import org.lwjgl.opengl.GL11;
 final class IconButton extends GuiButton {
 
     private static final ResourceLocation CARBON = new ResourceLocation("panoramaxxing", "textures/carbon_icons.png");
+    private static final ResourceLocation LOCK = new ResourceLocation("panoramaxxing", "textures/lock.png");
     private static final ResourceLocation HAMBURGER = new ResourceLocation("panoramaxxing", "textures/hamburger.png");
     private static final ResourceLocation TITLE = new ResourceLocation("panoramaxxing", "textures/menu_m.png");
     private static final ResourceLocation FILE = new ResourceLocation("panoramaxxing", "textures/pick_file.png");
@@ -34,6 +35,11 @@ final class IconButton extends GuiButton {
         GL11.glEnable(GL11.GL_BLEND);
         GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
         GL11.glColor4f(tint, tint, tint, 1);
+    }
+
+    static void drawLock(Minecraft mc, int x, int y) {
+        bind(mc, LOCK, 1);
+        func_152125_a(x, y, 0, 0, 16, 16, 12, 12, 16, 16);
     }
 
     static void drawActions(Minecraft mc, int x, int y, boolean hover) {

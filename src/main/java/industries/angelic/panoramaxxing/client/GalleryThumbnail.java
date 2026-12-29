@@ -6,11 +6,6 @@ import java.io.IOException;
 import java.io.InterruptedIOException;
 import java.util.Arrays;
 
-import javax.imageio.ImageIO;
-import javax.imageio.ImageReadParam;
-import javax.imageio.ImageReader;
-import javax.imageio.stream.FileImageInputStream;
-
 import org.apache.logging.log4j.LogManager;
 
 /** Sample the saved opening view on the gallery worker, decoding only the faces in view. */
@@ -19,17 +14,20 @@ final class GalleryThumbnail {
     private static final int WIDTH = 320, HEIGHT = 180;
     private final File directory;
     private final BufferedImage[] faces = new BufferedImage[6];
-    private int size;
+    private final int[] size = new int[1];
+    private PackImporter pack;
     BufferedImage image;
 
     private GalleryThumbnail(File directory) {
         this.directory = directory;
     }
 
-    static GalleryThumbnail read(File directory) {
+    static GalleryThumbnail read(File directory, PanoramaPack resource) {
         GalleryThumbnail result = new GalleryThumbnail(directory);
-        try {
-            result.image = result.project(PanoramaSettings.read(directory).frame);
+        try (PackImporter pack = resource == null ? null : new PackImporter(resource.source)) {
+            result.pack = pack;
+            result.image = result
+                .project(resource == null ? PanoramaSettings.read(directory).frame : resource.settings.frame);
         } catch (InterruptedIOException ignored) {
             // Returning from Review can reopen this gallery. Leave the interrupted tile eligible for a retry.
             return null;
@@ -37,35 +35,23 @@ final class GalleryThumbnail {
             LogManager.getLogger("Panoramaxxing")
                 .warn("Cannot load gallery thumbnail {}", directory, e);
         } finally {
+            result.pack = null;
             Arrays.fill(result.faces, null);
         }
         return result;
     }
 
     String resolution() {
-        return size + "x" + size;
+        return size[0] + "x" + size[0];
     }
 
     private BufferedImage loadFace(int index) throws IOException {
-        File file = MenuPanorama.face(directory, index);
-        try (FileImageInputStream input = new FileImageInputStream(file)) {
-            ImageReader reader = ImageIO.getImageReadersByFormatName("png")
-                .next();
-            try {
-                reader.setInput(input, true, true);
-                int width = reader.getWidth(0);
-                if (width > ImportImages.MAX_SIZE || width != reader.getHeight(0) || (size != 0 && width != size)) {
-                    throw new IOException("Invalid face " + index);
-                }
-                size = width;
-                int step = Math.max(1, size / WIDTH);
-                ImageReadParam param = reader.getDefaultReadParam();
-                param.setSourceSubsampling(step, step, 0, 0);
-                return reader.read(0, param);
-            } finally {
-                reader.dispose();
-            }
-        }
+        if (pack != null) return pack.sample(PackImporter.FACES + index + ".png", WIDTH, size);
+        return ImportImages.readFile(
+            MenuPanorama.face(directory, index)
+                .toPath(),
+            WIDTH,
+            size);
     }
 
     private BufferedImage project(PanoramaFrame frame) throws IOException {

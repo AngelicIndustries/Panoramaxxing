@@ -22,7 +22,7 @@ final class PackFilePicker {
                 Object directory = util.getMethod("getDefaultFileSelectionDirectory")
                     .invoke(null);
                 Object result = util.getMethod("pickFile", String.class, File.class, String[].class)
-                    .invoke(null, title, directory, new String[] { "zip", "png" });
+                    .invoke(null, title, directory, new String[] { "zip", "png", "json" });
                 String status = result.getClass()
                     .getMethod("getStatus")
                     .invoke(result)
@@ -41,7 +41,7 @@ final class PackFilePicker {
             try {
                 dialog.setFilenameFilter((folder, name) -> {
                     String lower = name.toLowerCase(Locale.ROOT);
-                    return lower.endsWith(".zip") || lower.endsWith(".png");
+                    return lower.endsWith(".zip") || lower.endsWith(".png") || lower.equals("view.json");
                 });
                 dialog.setVisible(true);
                 return dialog.getFile() == null ? null : new File(dialog.getDirectory(), dialog.getFile());

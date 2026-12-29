@@ -30,6 +30,7 @@ public final class EarlyMixinLoader implements IFMLLoadingPlugin, IEarlyMixinLoa
         mixins.add("minecraft.MixinDimensionTransfer");
         mixins.add("minecraft.MixinIdleInput");
         mixins.add("minecraft.MixinResourceReload");
+        mixins.add("minecraft.AccessorResourcePackEntry");
         mixins.add("minecraft.AccessorGuiAchievement");
         mixins.add("minecraft.MixinGuiChat");
         mixins.add("minecraft.AccessorGuiMainMenu");

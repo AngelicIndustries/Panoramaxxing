@@ -25,6 +25,7 @@ import org.apache.logging.log4j.LogManager;
 final class PackImporter implements AutoCloseable {
 
     static final int MAX_SIZE = ImportImages.MAX_SIZE;
+    private static final String VIEW = "view.json";
     private static final Pattern LOOSE_FACE = Pattern.compile("(?i)(panorama|face)_([0-5])\\.png");
     static final String FACES = "assets/minecraft/" + PanoramaPack.FACE;
     private static final String SETTINGS = "assets/panoramaxxing/panorama.json";
@@ -32,7 +33,7 @@ final class PackImporter implements AutoCloseable {
     private final Path source;
     private final ZipFile zip;
 
-    private PackImporter(File file) throws IOException {
+    PackImporter(File file) throws IOException {
         source = file.toPath()
             .toRealPath();
         zip = file.isDirectory() ? null : new ZipFile(file);
@@ -67,14 +68,17 @@ final class PackImporter implements AutoCloseable {
         private final String prefix;
         private final String scene;
         private final String[] looseFaces;
+        private final PanoramaFrame opening;
         final BufferedImage icon;
         final int size;
 
-        private Entry(File file, String prefix, String scene, String[] looseFaces, BufferedImage icon, int size) {
+        private Entry(File file, String prefix, String scene, String[] looseFaces, BufferedImage icon, int size,
+            PanoramaFrame opening) {
             this.file = file;
             this.prefix = prefix;
             this.scene = scene;
             this.looseFaces = looseFaces;
+            this.opening = opening;
             this.icon = icon;
             this.size = size;
         }
@@ -97,7 +101,10 @@ final class PackImporter implements AutoCloseable {
 
         private PanoramaSettings settings(PackImporter pack) throws IOException {
             if (local()) return PanoramaSettings.read(file);
-            return FACES.equals(prefix) ? pack.settings() : new PanoramaSettings();
+            if (FACES.equals(prefix)) return pack.settings();
+            PanoramaSettings settings = new PanoramaSettings();
+            settings.frame = opening;
+            return settings;
         }
 
         String face(int index) {
@@ -124,8 +131,9 @@ final class PackImporter implements AutoCloseable {
     // Match the selected family only. Never combine two captures sharing a directory.
     private static Entry inspectFaces(File picked) throws IOException {
         Matcher match = LOOSE_FACE.matcher(picked.getName());
-        if (!match.matches()) throw new FaceError("faceName", picked.getName());
-        String family = match.group(1);
+        boolean pickedView = VIEW.equalsIgnoreCase(picked.getName());
+        if (!pickedView && !match.matches()) throw new FaceError("faceName", picked.getName());
+        String family = pickedView ? "panorama" : match.group(1);
         File folder = picked.getAbsoluteFile()
             .getParentFile();
         String[] faces = new String[6];
@@ -152,7 +160,19 @@ final class PackImporter implements AutoCloseable {
                 pack.sample(face, 0, size);
                 if (size[0] > MAX_SIZE) throw new FaceError("large", face);
             }
-            return new Entry(folder, null, null, faces, pack.sample(faces[0], 64, size), size[0]);
+            // Resolve the optional sidecar once so preview and import use the same opening view.
+            PanoramaFrame opening = null;
+            String view = pickedView ? picked.getName() : VIEW;
+            if (pickedView || ("panorama".equalsIgnoreCase(family) && pack.has(view))) {
+                try (InputStream in = pack.open(view)) {
+                    opening = PanoramaPack.readImmersiveView(in);
+                } catch (IOException | RuntimeException invalid) {
+                    if (pickedView) throw new FaceError("invalidView", view);
+                    LogManager.getLogger("Panoramaxxing")
+                        .debug("Ignoring invalid panorama view in {}", folder);
+                }
+            }
+            return new Entry(folder, null, null, faces, pack.sample(faces[0], 64, size), size[0], opening);
         }
     }
 
@@ -160,15 +180,25 @@ final class PackImporter implements AutoCloseable {
         try (PackImporter pack = new PackImporter(directory)) {
             int[] size = new int[1];
             pack.sample("panorama_0.png", 0, size);
-            return Collections.singletonList(new Entry(directory, "panorama_", null, null, null, size[0]));
+            return Collections.singletonList(new Entry(directory, "panorama_", null, null, null, size[0], null));
         }
     }
 
+    static List<Entry> mainScene(File file) throws IOException {
+        // Duplicate the visible cube only, even for packs that also contain named scenes.
+        List<Entry> entries = new ArrayList<>();
+        try (PackImporter pack = new PackImporter(file)) {
+            pack.addScene(entries, file, FACES, null);
+        }
+        return entries;
+    }
+
     static List<Entry> inspectAll(File file) throws IOException {
-        if (file.isFile() && file.getName()
-            .toLowerCase(Locale.ROOT)
-            .endsWith(".png")) {
-            return Collections.singletonList(inspectFaces(file));
+        if (file.isFile()) {
+            String name = file.getName()
+                .toLowerCase(Locale.ROOT);
+            if (name.endsWith(".json") && !VIEW.equals(name)) throw new FaceError("viewName", name);
+            if (VIEW.equals(name) || name.endsWith(".png")) return Collections.singletonList(inspectFaces(file));
         }
         List<Entry> entries = new ArrayList<>();
         try (PackImporter pack = new PackImporter(file)) {
@@ -202,7 +232,7 @@ final class PackImporter implements AutoCloseable {
             sample(front, 0, size);
             if (icon == null) icon = size[0] > MAX_SIZE ? new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB)
                 : sample(front, 64, size);
-            entries.add(new Entry(file, prefix, scene, null, icon, size[0]));
+            entries.add(new Entry(file, prefix, scene, null, icon, size[0], null));
         } catch (IOException | RuntimeException invalid) {
             LogManager.getLogger("Panoramaxxing")
                 .debug("Skipping invalid panorama {} in {}", prefix, file, invalid);
@@ -230,7 +260,7 @@ final class PackImporter implements AutoCloseable {
         return packs;
     }
 
-    private BufferedImage sample(String path, int limit, int[] size) throws IOException {
+    BufferedImage sample(String path, int limit, int[] size) throws IOException {
         try (InputStream data = open(path)) {
             return ImportImages.sample(data, path, limit, size);
         }
@@ -259,6 +289,11 @@ final class PackImporter implements AutoCloseable {
         if (!has(SETTINGS)) return new PanoramaSettings();
         try (InputStream in = open(SETTINGS)) {
             return PanoramaPack.read(in).settings;
+        } catch (RuntimeException invalid) {
+            // Match the menu when a pack has usable faces but invalid optional settings.
+            LogManager.getLogger("Panoramaxxing")
+                .warn("Ignoring invalid panorama settings in {}", source, invalid);
+            return new PanoramaSettings();
         }
     }
 
