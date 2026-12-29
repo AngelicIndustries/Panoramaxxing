@@ -1,5 +1,6 @@
 package industries.angelic.panoramaxxing.mixins.early.minecraft;
 
+import net.minecraft.client.gui.GuiButtonLanguage;
 import net.minecraft.client.gui.GuiMainMenu;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.util.ResourceLocation;
@@ -15,6 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 
+import industries.angelic.panoramaxxing.client.GalleryButton;
 import industries.angelic.panoramaxxing.client.LoadingPanorama;
 import industries.angelic.panoramaxxing.client.MenuPanorama;
 import industries.angelic.panoramaxxing.client.PanoramaConfig;
@@ -31,24 +33,34 @@ public abstract class MixinGuiMainMenu extends GuiScreen {
     @Shadow
     private int panoramaTimer;
 
+    @Inject(method = "initGui", at = @At("TAIL"))
+    private void panoramaxxing$gallery(CallbackInfo ci) {
+        for (Object button : buttonList) {
+            if (button instanceof GuiButtonLanguage language) {
+                GalleryButton.add(buttonList, language, null);
+                return;
+            }
+        }
+    }
+
     @Inject(method = "renderSkybox", at = @At("HEAD"), cancellable = true, require = 1)
     private void panoramaxxing$drawSkybox(int mouseX, int mouseY, float partialTicks, CallbackInfo ci) {
         if (mc.displayWidth <= 0 || mc.displayHeight <= 0) return;
         if (!LoadingPanorama.isDrawing()) {
-            if (mc.theWorld != null) {
-                if (PanoramaRenderer.drawSharpPreview(mc)) ci.cancel();
+            if (mc.theWorld != null || PanoramaRenderer.previewing()) {
+                if (PanoramaRenderer.drawPreview(mc)) ci.cancel();
                 return;
             }
             if (mc.currentScreen instanceof GuiMainMenu) PanoramaRenderer.customMenu = null;
             if (PanoramaRenderer.customMenu != null) {
-                PanoramaRenderer.customMenu.panoramaxxing$drawBackground();
+                PanoramaRenderer.customMenu.panoramaxxing$drawBackground(width, height);
                 ci.cancel();
                 return;
             }
             if (PanoramaConfig.fluxLoadingPanorama) LoadingPanorama.remember((GuiMainMenu) (Object) this, partialTicks);
         }
         PanoramaRenderer.updateCamera(width, height, panoramaTimer + partialTicks);
-        if (!PanoramaRenderer.sharp()) return;
+        if (PanoramaRenderer.nativeBlur()) return;
         PanoramaRenderer.draw(mc, MenuPanorama.faces(titlePanoramaPaths));
         ci.cancel();
     }

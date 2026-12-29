@@ -14,6 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 
 import industries.angelic.panoramaxxing.client.CustomPanorama;
+import industries.angelic.panoramaxxing.client.GalleryButton;
 import industries.angelic.panoramaxxing.client.LoadingPanorama;
 import industries.angelic.panoramaxxing.client.MenuPanorama;
 import industries.angelic.panoramaxxing.client.PanoramaConfig;
@@ -22,6 +23,8 @@ import industries.angelic.panoramaxxing.client.PanoramaRenderer;
 import lumien.custommainmenu.configuration.GuiConfig;
 import lumien.custommainmenu.configuration.elements.Panorama;
 import lumien.custommainmenu.gui.GuiCustom;
+import lumien.custommainmenu.gui.GuiCustomButton;
+import lumien.custommainmenu.lib.actions.ActionRefresh;
 import lumien.custommainmenu.lib.textures.ITexture;
 
 @Mixin(value = GuiCustom.class, remap = false)
@@ -38,9 +41,23 @@ public abstract class MixinGuiCustom extends GuiScreen implements CustomPanorama
     @Unique
     private long panoramaxxing$lastTick;
 
+    // CMM substitutes a fake vanilla menu and an empty button list in Forge's init event.
+    @Inject(method = { "initGui", "func_73866_w_" }, at = @At("TAIL"))
+    private void panoramaxxing$gallery(CallbackInfo ci) {
+        if (!"mainmenu".equals(guiConfig.name)) return;
+        GuiCustomButton language = null, refresh = null;
+        for (Object item : buttonList) {
+            if (!(item instanceof GuiCustomButton button)) continue;
+            if (button.b.action instanceof AccessorActionOpenGUI open
+                && "languages".equalsIgnoreCase(open.panoramaxxing$guiName())) language = button;
+            if (button.b.action instanceof ActionRefresh) refresh = button;
+        }
+        GalleryButton.add(buttonList, language, refresh);
+    }
+
     @Inject(method = { "drawScreen", "func_73863_a" }, at = @At("HEAD"))
     private void panoramaxxing$selectBackground(int mouseX, int mouseY, float partialTicks, CallbackInfo ci) {
-        if (mc.theWorld != null) return;
+        if (mc.theWorld != null || PanoramaRenderer.previewing()) return;
         PanoramaRenderer.customMenu = guiConfig.panorama == null ? null : this;
         panoramaxxing$lastTick = Minecraft.getSystemTime();
     }
@@ -63,14 +80,24 @@ public abstract class MixinGuiCustom extends GuiScreen implements CustomPanorama
     }
 
     @Override
-    public void panoramaxxing$drawBackground() {
+    public void panoramaxxing$drawBackground(int targetWidth, int targetHeight) {
         // CMM only ticks the active screen. Advance its native clock while a submenu is open.
         Panorama panorama = guiConfig.panorama;
         long elapsed = Minecraft.getSystemTime() - panoramaxxing$lastTick;
         int ticks = (int) (elapsed / 50L);
         if (panorama.animate) panoramaTimer += ticks * panorama.animationSpeed;
         panoramaxxing$lastTick += ticks * 50L;
-        renderSkybox(0, 0, (elapsed % 50L) / 50f);
+
+        // Only the active screen gets resized. CMM sizes its skybox from the hidden menu's fields.
+        int menuWidth = width, menuHeight = height;
+        try {
+            width = targetWidth;
+            height = targetHeight;
+            renderSkybox(0, 0, (elapsed % 50L) / 50f);
+        } finally {
+            width = menuWidth;
+            height = menuHeight;
+        }
     }
 
     @Inject(method = "renderSkybox", at = @At("HEAD"), cancellable = true)
@@ -78,15 +105,15 @@ public abstract class MixinGuiCustom extends GuiScreen implements CustomPanorama
         Panorama panorama = guiConfig.panorama;
         if (panorama == null || mc.displayWidth <= 0 || mc.displayHeight <= 0) return;
         if (!LoadingPanorama.isDrawing()) {
-            if (mc.theWorld != null) {
-                if (PanoramaRenderer.drawSharpPreview(mc)) ci.cancel();
+            if (mc.theWorld != null || PanoramaRenderer.previewing()) {
+                if (PanoramaRenderer.drawPreview(mc)) ci.cancel();
                 return;
             }
             if (PanoramaConfig.fluxLoadingPanorama) LoadingPanorama.remember(this, partialTicks);
         }
         float ticks = panorama.animate ? panoramaTimer + partialTicks : panorama.position;
         PanoramaRenderer.updateCamera(width, height, ticks, panorama.animationSpeed, panorama.animate);
-        if (!PanoramaRenderer.sharp()) return;
+        if (PanoramaRenderer.nativeBlur()) return;
         if (MenuPanorama.active()) PanoramaRenderer.draw(mc, MenuPanorama::bind);
         else PanoramaRenderer.draw(mc, face -> panorama.locations[face].bind());
         ci.cancel();

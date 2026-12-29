@@ -7,12 +7,44 @@ import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.concurrent.CancellationException;
+import java.util.regex.Pattern;
 
 import javax.imageio.ImageIO;
 
 final class PanoramaFiles {
 
+    private static final Pattern TIMESTAMP = Pattern
+        .compile("[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}[.][0-9]{2}[.][0-9]{2}(_[0-9]+)?");
+    private static final Pattern NAME = Pattern.compile("[\\p{L}\\p{M}\\p{N} _().-]+");
+
+    private static final Pattern DEVICE = Pattern.compile("(?i)(con|prn|aux|nul|com[1-9]|lpt[1-9])(\\..*)?");
+
     private PanoramaFiles() {}
+
+    static String timestamp() {
+        return LocalDateTime.now()
+            .format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HH.mm.ss"));
+    }
+
+    static boolean validName(String name) {
+        return !MenuPanorama.DEFAULT.equalsIgnoreCase(name) && !name.startsWith(".")
+            && !name.endsWith(".")
+            && name.trim()
+                .equals(name)
+            && NAME.matcher(name)
+                .matches()
+            && !DEVICE.matcher(name)
+                .matches();
+    }
+
+    static String displayName(String name) {
+        if (!TIMESTAMP.matcher(name)
+            .matches()) return name;
+        String stamp = name.substring(0, 19)
+            .replace('_', ' ')
+            .replace('.', ':');
+        return name.length() == 19 ? stamp : stamp + " #" + name.substring(20);
+    }
 
     static final class Writer {
 
@@ -34,14 +66,14 @@ final class PanoramaFiles {
         }
     }
 
-    static Path save(Path root, int size, CubeCapture capture, Writer writer) throws IOException {
+    static Path save(Path root, String name, int size, CubeCapture capture, Writer writer) throws IOException {
         int[][] faces = capture.faces;
         Files.createDirectories(root);
-        String stamp = LocalDateTime.now()
-            .format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HH.mm.ss"));
-        Path destination = root.resolve(stamp);
+        String base = name.isEmpty() ? timestamp() : name;
+        if (!validName(base)) throw new IOException("Invalid capture name");
+        Path destination = root.resolve(base);
         for (int i = 2; Files.exists(destination); i++) {
-            destination = root.resolve(stamp + "_" + i);
+            destination = root.resolve(base + "_" + i);
         }
         // Publish all six files together. A failed write must not leave a partial panorama.
         Path stage = Files.createTempDirectory(root, ".capture-");

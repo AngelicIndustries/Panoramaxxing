@@ -5,11 +5,12 @@ Capture and display menu panoramas in Minecraft 1.7.10.
 ## Features
 
 * Capture six square PNGs from one viewpoint at 512, 1024 or 2048 pixels per face.
+* Browse saved panoramas by name or date and check the face resolution.
 * Inspect a capture in a draggable 360-degree preview before leaving the world.
 * Frame each shot behind the title logo and buttons before applying it.
 * Export a capture as a Java Edition resource pack.
 * Use a saved capture or the active resource pack's panorama at display resolution.
-* Toggle sharp rendering and the panorama gradient independently.
+* Adjust blur strength, blur type and the panorama gradient independently.
 * Adjust rotation speed, pitch and vertical field of view with or without blur.
 * Keep the same rotation across ClearMyBackground menus.
 * Use Custom Main Menu's panorama textures while keeping its layout, artwork and buttons.
@@ -17,16 +18,18 @@ Capture and display menu panoramas in Minecraft 1.7.10.
 
 ## Capture
 
-Stand still and run `/panorama` for 1024 px faces, or specify `/panorama 512` or `/panorama 2048`.
-With [GTNH Controlling](https://github.com/GTNewHorizons/Controlling) 2.2.4, **Shift+F2** takes
-a panorama and **F2** still takes a screenshot. Change **Capture panorama** in Controls.
+Run `/panorama` or press **Capture panorama**. The name starts with the date and time selected.
+Type to replace it or keep it and choose 512, 1024 (default) or 2048 pixels per face and press **Capture** or Enter.
+Use `/panorama 512`, `/panorama 1024` or `/panorama 2048` to skip setup.
+With [GTNH Controlling](https://github.com/GTNewHorizons/Controlling) 2.2.4, **Shift+F2** opens
+setup and **F2** takes a screenshot. Change **Capture panorama** in Controls.
 Without combo support the key starts unbound.
 
-The blue bar under **Creating panorama...** tracks capture through saving. Press the chat
-key (normally **T**) to release the mouse and click the red cross to cancel. You can also press
-the capture key again or run `/panorama cancel`. Opening the pause menu cancels the countdown.
+Watch the blue progress bar on the capture screen. Click the red cross or press **Esc** to
+cancel. When saving finishes, choose **Review**, **Set as Panorama** or **Done**. The screen
+stays open until you dismiss it. The numeric commands use the same progress and result screen.
 
-The six files go in `panoramas/<timestamp>/` under the game directory.
+The six files go in `panoramas/<name>/` under the game directory. Duplicate names get a number.
 `panorama_0.png` through `panorama_5.png` face south, west, north, east, up and down.
 Wait for terrain to load. Capture uses the active camera and includes active Angelica shaders.
 With shaders on, Panoramaxxing holds shader time steady and gives each direction the same eight
@@ -35,7 +38,7 @@ can pause the game, especially at 2048 px. The PNGs keep the requested resolutio
 
 With BSL v10.1.8 and Complementary Reimagined and Unbound r5.10.1, including Euphoria Patches
 1.11.7, capture keeps the shader's vignette off the six faces. When detected, the edge shading
-is saved separately as `vignette.png`. Sharp playback applies it once across the screen.
+is saved separately as `vignette.png`. Full-resolution playback applies it once across the screen.
 Gameplay keeps your shader settings. Reflections and shadows can still vary by direction.
 Recapture older scenes to use the new shading.
 
@@ -43,7 +46,7 @@ Recapture older scenes to use the new shading.
 
 With Distant Horizons rendering enabled, Panoramaxxing checks for pending terrain loads after
 the countdown and warms up each direction before saving it. The extra wait lasts up to five
-seconds. You can still cancel during the wait. If the queue stays busy, the popup lets
+seconds. You can still cancel during the wait. If the queue stays busy, the capture screen lets
 you know the capture will use the terrain available now.
 
 Let distant terrain generate before taking a shot in a new area. Capture does not generate
@@ -53,7 +56,7 @@ missing terrain. Tested with Distant Horizons 3.4.1.1-GTNH.
 
 After the countdown, capture checks loaded chunks around the camera for unfinished Supernova
 lighting. Supernova and Distant Horizons share the same five-second wait. If lighting is still
-changing when time runs out, the popup warns you and the shot uses the current light.
+changing when time runs out, the capture screen warns you and the shot uses the current light.
 
 For colored light, install ChunkAPI alongside Supernova. Check the scene in game first, since
 shader packs can change how colored light appears. The dev client includes Supernova 0.1.3
@@ -69,27 +72,52 @@ during the same session. Changing cameras during the countdown cancels the shot.
 **Hide self in Freecam** is on by default. Turn it off in Panoramaxxing's config to include your
 character in detached captures. In multiplayer, Freecam also requires a server that has it installed and enabled.
 
+## Gallery
+
+Click the painting to the left of **Language** on the main menu, or run `/panorama gallery`
+in a world. Use **Sort** to switch between newest first and alphabetical folder names.
+Dates come from `panorama_0.png` so editing a shot keeps its place. The gear opens
+Panoramaxxing's Forge config. Turn off **Main menu button** to hide the painting.
+
+Each thumbnail shows the saved opening view or a crop of the front face. The active local capture has a
+green border. Use the mouse wheel or drag the scrollbar. Click a thumbnail to review it.
+**Back** or **Esc** from review returns to the same position in the gallery.
+
 ## Preview
 
-The saved shot stays on screen until you dismiss it, apply it, start another shot or leave the world.
-The **Panorama applied** confirmation closes automatically after 2.6 seconds. Open chat to
-click **Preview** or **Use**. Returning from preview keeps the popup. Click the red **X** to dismiss it.
-After dismissing it, run `/panorama preview` for the newest shot or `/panorama preview <timestamp>` for a specific one.
+**Review** opens the new panorama. **Back** returns to the saved result. **Set as Panorama**
+applies the shot and returns to the game. The **Panorama applied** confirmation closes
+automatically after 2.6 seconds. Use `/panorama preview` to review the newest shot later
+or `/panorama preview <name>` to open a specific one.
 
 **Review Panorama** shows the shot behind the vanilla or Custom Main Menu buttons. You can
 drag across them without activating them. Scroll to zoom. **Menu UI** hides or shows the
-logo and buttons. **Stop** returns to the opening angle. **Play** previews rotation.
+logo and buttons. The bottom-left button plays or stops rotation in Review, Inspect and Export.
+**Back** stays in the bottom-right corner. **Stop** returns to the opening angle. In Inspect it
+returns to the last view you set by hand.
 
-* **Inspect** opens a full-size sharp view. Drag and zoom, then choose **Use this view**
+* **Inspect** opens the full-size view. Toggle **Effects** to compare it with the original.
+  From the Effects tab it starts with effects on. Drag and zoom, then choose **Use this view**
   to bring that angle back to review. **Back** or **Esc** leaves your draft unchanged.
-* **Set as Main Menu** applies the shot. If you adjusted the view, it saves the opening yaw,
-  pitch and FOV in `panoramas/<timestamp>/frame.properties`. Playback keeps the opening angle.
-* **Defaults** followed by **Set as Main Menu** clears this shot's saved view.
-* **Back** or **Esc** from review keeps the saved images and discards pending edits.
+* **Camera** opens first. Adjust the opening yaw, pitch and vertical FOV above the preview.
+* **Motion** switches between Vanilla and Idle Camera. Vanilla rotates at the selected speed.
+  Zero stops rotation and negative values reverse it. **Reset speed** restores the configured
+  speed without restarting the pan.
+  Idle Camera uses An Extra Touch's sway and fades. Adjust delay, intensity, frequency
+  and both fade times. **Reset sway** restores all five defaults. Moving the mouse or
+  pressing a key eases the view back before sway can resume.
+* In **Effects**, click **Blur**, **Gradient** or **Filter** to cycle through the choices.
+  Set blur strength to zero to turn it off. Greyscale and Sepia have a separate strength
+  slider. Use **< Effects** or Esc to return from a detail panel.
+* Scroll over a slider for fine adjustments. Right-click a control to reset its group.
+* Hover over **Export** for the name and resolution.
+* **Set as Panorama** applies the shot and saves overrides in
+  `panoramas/<name>/frame.properties`. Playback keeps the opening angle.
+* **Reset all** followed by **Set as Panorama** clears this shot's overrides.
+* **Back** or **Esc** from Review discards pending edits.
 
-A saved view overrides the global pitch and FOV for that shot. Rotation speed, sharp rendering
-and gradients follow your menu settings. Static menus disable Play. Image-only Custom Main Menu
-layouts have no panorama to preview, so Menu UI stays off.
+Unchanged settings follow your Forge config. Static menus disable Play. Image-only
+Custom Main Menu layouts have no panorama to preview, so Menu UI stays off.
 
 ## Export a resource pack
 
@@ -104,7 +132,7 @@ Java 1.9 through 1.20.1 may display a version warning.
 
 **Include Panoramaxxing settings** adds `assets/panoramaxxing/panorama.json` and the capture's
 `vignette.png` if present. Version 1 stores the draft opening view, rotation in degrees per
-second, sharp rendering and gradient. Playback does not change the exported angle. **Defaults**
+second, optional idle motion, blur, colour filter, both strengths and gradient. Playback does not change the exported angle. **Reset all**
 omits the camera so the recipient's usual pitch and FOV apply. Other clients can use the six
 images on their own.
 
@@ -115,19 +143,50 @@ pack restores your settings. The pack never edits the Forge config.
 
 ## Playback
 
-Run `/panorama use` to select the newest shot.
+Run `/panorama use` to select the newest shot or `/panorama use <name>` for a specific one.
 To choose an older shot, open **Mods > Panoramaxxing > Config**, click **Menu panorama** to cycle
 through saved captures, then click **Done**. Your choice persists across restarts.
 Select **Default** or run `/panorama reset` to restore the resource pack or Custom Main Menu scene.
 
-**Sharp panorama** is off by default. Enable it under **Mods > Panoramaxxing > Config** and click **Done**.
+Open **Mods > Panoramaxxing > Config** and choose **Blur strength** (0 to 100) and
+**Blur type** (Vanilla, Gaussian, Box or Blur Legacy when available). Click **Done** to apply. Strength `0` draws the
+scene at display resolution with no blur. Vanilla at `50` keeps the original menu renderer unless a colour filter or Blur Legacy gradient is active.
+Older configs with `sharpPanorama=true` migrate to strength `0`. Older packs with
+`sharp=true` also use zero. Otherwise a pack with no blur settings follows your config.
+
+With a compatible **Blur Legacy** build, edit the panorama in **Effects**. The gallery gear
+opens Panoramaxxing's own config. Its **Blur Legacy effects** section sets defaults for
+panoramas. Editing or importing a shot leaves the regular in-game blur settings alone.
+
+* Cycle **Blur** to **Blur Legacy** for a radius from 0 to 100 pixels. Click the button
+  beside Radius to choose Auto, 1x (full), 2x (half) or 4x (quarter) downsampling.
+* **Gradient** cycles through Off, Vanilla and Blur Legacy independently of blur.
+  With Blur Legacy selected, click **Edit gradient...** to set both colours, opacity,
+  angle and rainbow mode. Enter six RGB hex digits and press Tab to switch fields.
+  With a compatible AngelLib, click a colour square to preview colour and opacity on the
+  panorama. The picker pauses rainbow mode while you edit. **Done** keeps the choice
+  and **Cancel** discards it. The Forge config picker also accepts AARRGGBB hex values.
+* **Fades...** controls Blur Legacy effects. Hover over **Blur curve** or **Gradient curve**
+  to see what changes. **Test** fades out and back in. Each effect fades in when it
+  first appears or resumes after a frame without it. Continuous menu backgrounds keep
+  the effect active. With the FluxLoading panorama enabled, fade-out starts when
+  the loading overlay begins to fade. Closing a normal menu stops drawing immediately.
+
+Exports store the optional radius in `appearance.blurLegacyRadius`, gradient choice in
+`appearance.legacyGradient` and style in `appearance.blurLegacy`. Clients without the
+API use Vanilla 50 for nonzero Blur Legacy radii, preserving the zero setting.
+
+**Colour filter** defaults to None. Greyscale and Sepia use OpenGL 2.0 and apply only
+to the background. **Colour filter strength** runs from 0 (original colours) to 100 (full
+effect). Gallery thumbnails and capture files stay unfiltered.
+
 Set rotation to `0` to hold the current view or use a negative speed to reverse it.
-With sharp rendering off, reset all three camera settings to restore the original camera motion.
+Reset all three camera settings to restore the original camera motion.
 The gradient setting also applies to ClearMyBackground, AngelLib menu backgrounds and the FluxLoading panorama.
 It takes precedence over AngelLib's `milkyPanorama` without changing its saved value.
 
-**Custom Main Menu 1.9.2** keeps its own renderer when sharp rendering is off.
-Both modes respect its animation speed, fixed panorama position and `gradient=false`.
+**Custom Main Menu** works with the original 1.9.2 release and the GTNH 1.15.0 fork.
+Both respect the menu's animation speed, fixed panorama position and `gradient=false`.
 ClearMyBackground and FluxLoading can reuse the scene without drawing the menu controls.
 
 **FluxLoading panorama** is off by default. Turn it on to use the menu panorama with FluxLoading's fade.
@@ -147,8 +206,8 @@ Use JDK 25 and run `VERSION=0.0.1 ./gradlew build`. The mod JAR is in `build/lib
 
 ## Credits
 
-Angelic Industries. The capture popup uses the cross from [Vintage Resourcify](https://github.com/AngelicIndustries/VintageResourcify)
-and the pixel spinner from [Wawel Auth](https://github.com/AngelicIndustries/WawelAuth).
+Angelic Industries. The cross and settings button come from [Vintage Resourcify](https://github.com/AngelicIndustries/VintageResourcify)
+(settings art from Waystones-X and BetterWaystonesMenu by Loxoz). The pixel spinner comes from [Wawel Auth](https://github.com/AngelicIndustries/WawelAuth).
 
 ## License
 

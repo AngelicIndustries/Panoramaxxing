@@ -19,10 +19,9 @@ import cpw.mods.fml.client.config.GuiCheckBox;
 
 final class PanoramaExport extends GuiScreen {
 
-    private static final int SETTINGS = 0, EXPORT = 1, BACK = 2, OPEN = 3;
+    private static final int SETTINGS = 0, EXPORT = 1, BACK = 4, OPEN = 3;
     private final PanoramaPreview review;
     private final String capture;
-    private final PanoramaFrame view;
     private GuiTextField name;
     private GuiTextField description;
     private GuiCheckBox settings;
@@ -33,10 +32,9 @@ final class PanoramaExport extends GuiScreen {
     private volatile Path saved;
     private volatile boolean finished;
 
-    PanoramaExport(PanoramaPreview review, String capture, PanoramaFrame view) {
+    PanoramaExport(PanoramaPreview review, String capture) {
         this.review = review;
         this.capture = capture;
-        this.view = view;
     }
 
     private static String text(String key, Object... args) {
@@ -66,15 +64,17 @@ final class PanoramaExport extends GuiScreen {
 
     private void controls() {
         buttonList.clear();
+        review.playButton.yPosition = height - 26;
+        buttonList.add(review.playButton);
         if (writing) return;
-        int x = width / 2 - 122;
-        int y = height / 2 - 78;
+        int x = width / 2 - 60;
+        int y = height - 26;
         if (saved == null) {
             buttonList.add(settings);
-            export = new GuiButton(EXPORT, x, y + 136, 120, 20, text("export"));
+            export = new GuiButton(EXPORT, x, y, 120, 20, text("export"));
             buttonList.add(export);
-        } else buttonList.add(new GuiButton(OPEN, x, y + 136, 120, 20, text("open")));
-        buttonList.add(new GuiButton(BACK, x + 124, y + 136, 120, 20, I18n.format("gui.back")));
+        } else buttonList.add(new GuiButton(OPEN, x, y, 120, 20, text("open")));
+        buttonList.add(new GuiButton(BACK, width - 56, y, 50, 20, I18n.format("gui.back")));
     }
 
     private void write() {
@@ -85,7 +85,8 @@ final class PanoramaExport extends GuiScreen {
             .getDirResourcepacks()
             .toPath();
         String packDescription = description.getText();
-        JsonObject extra = settings.isChecked() ? PanoramaPack.settings(view) : null;
+        PanoramaFrame view = review.settings.frame;
+        JsonObject extra = settings.isChecked() ? PanoramaPack.settings(review.settings) : null;
         int face = view == null ? 0 : Math.floorMod(Math.round(-view.yaw / 90), 4);
         if (view != null && Math.abs(view.pitch) > 45) face = view.pitch < 0 ? 4 : 5;
         final int icon = face;
@@ -141,6 +142,10 @@ final class PanoramaExport extends GuiScreen {
 
     @Override
     protected void actionPerformed(GuiButton button) {
+        if (button == review.playButton) {
+            review.togglePlayback();
+            return;
+        }
         switch (button.id) {
             case EXPORT:
                 write();
@@ -172,7 +177,7 @@ final class PanoramaExport extends GuiScreen {
 
     @Override
     protected void mouseClicked(int x, int y, int button) {
-        if (!writing && saved == null) {
+        if (!writing && saved == null && !review.playButton.contains(x, y)) {
             name.mouseClicked(x, y, button);
             description.mouseClicked(x, y, button);
         }
@@ -187,9 +192,11 @@ final class PanoramaExport extends GuiScreen {
 
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
+        review.updateCamera();
         PanoramaRenderer.preview = review;
         try {
             PanoramaRenderer.draw(mc, MenuPanorama::bind);
+            if (PanoramaRenderer.gradient()) PanoramaGradient.draw(width, height);
         } finally {
             PanoramaRenderer.preview = null;
         }
@@ -197,12 +204,12 @@ final class PanoramaExport extends GuiScreen {
         int x = mid - 122;
         int y = height / 2 - 78;
         drawRect(0, 0, width, height, 0x70000000);
-        drawRect(x - 14, y - 10, mid + 136, y + 166, 0xCC10121A);
+        drawRect(x - 14, y - 10, mid + 136, y + 140, 0xCC101010);
         drawCenteredString(fontRendererObj, text("title"), mid, y + 1, 0xFFFFFF);
         if (writing) {
             drawCenteredString(fontRendererObj, text("writing"), mid, y + 74, 0xFFFFFF);
         } else if (saved != null) {
-            drawCenteredString(fontRendererObj, text("saved"), mid, y + 42, 0x88FF99);
+            drawCenteredString(fontRendererObj, text("saved"), mid, y + 42, 0x55FF55);
             drawCenteredString(
                 fontRendererObj,
                 fontRendererObj.trimStringToWidth(
@@ -212,19 +219,21 @@ final class PanoramaExport extends GuiScreen {
                 mid,
                 y + 59,
                 0xFFFFFF);
-            drawCenteredString(fontRendererObj, text("enable"), mid, y + 90, 0xDDDDDD);
-            drawCenteredString(fontRendererObj, text("reset"), mid, y + 104, 0xDDDDDD);
-            if (failed) drawCenteredString(fontRendererObj, text("openFailed"), mid, y + 121, 0xFF6666);
+            drawCenteredString(fontRendererObj, text("enable"), mid, y + 90, 0xFFFFFF);
+            drawCenteredString(fontRendererObj, text("reset"), mid, y + 104, 0xFFFFFF);
+            if (failed) drawCenteredString(fontRendererObj, text("openFailed"), mid, y + 121, 0xFF5555);
         } else {
-            drawString(fontRendererObj, text("name"), x, y + 22, 0xDDDDDD);
+            drawString(fontRendererObj, text("name"), x, y + 22, 0xFFFFFF);
             name.drawTextBox();
-            drawString(fontRendererObj, text("description"), x, y + 60, 0xDDDDDD);
+            drawString(fontRendererObj, text("description"), x, y + 60, 0xFFFFFF);
             description.drawTextBox();
             export.enabled = !PackWriter.fileName(name.getText())
                 .isEmpty();
             String hint = settings.isChecked() ? "included" : "plain";
-            drawString(fontRendererObj, failed ? text("failed") : text(hint), x, y + 117, failed ? 0xFF6666 : 0xBFC5D0);
+            drawString(fontRendererObj, failed ? text("failed") : text(hint), x, y + 117, failed ? 0xFF5555 : 0xFFFFFF);
         }
         super.drawScreen(mouseX, mouseY, partialTicks);
+        if (review.playButton.contains(mouseX, mouseY))
+            drawCreativeTabHoveringText(review.playbackHint(), 0, review.playButton.yPosition - 6);
     }
 }

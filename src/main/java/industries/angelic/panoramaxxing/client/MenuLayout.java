@@ -16,6 +16,12 @@ import lumien.custommainmenu.gui.GuiCustom;
 final class MenuLayout {
 
     private static GuiMainMenu vanilla;
+    private static boolean refreshControls;
+
+    static void invalidateControls() {
+        refreshControls = true;
+    }
+
     final GuiScreen screen;
     final int speed;
     final int position;
@@ -27,7 +33,7 @@ final class MenuLayout {
     }
 
     static MenuLayout current() {
-        if (Loader.isModLoaded("CustomMainMenu")) return Custom.current();
+        if (Loader.isModLoaded("CustomMainMenu") || Loader.isModLoaded("custommainmenu")) return Custom.current();
         return vanilla();
     }
 
@@ -37,7 +43,10 @@ final class MenuLayout {
     }
 
     void resize(Minecraft mc, int width, int height) {
-        if (screen.width != width || screen.height != height) screen.setWorldAndResolution(mc, width, height);
+        if (refreshControls || screen.width != width || screen.height != height) {
+            screen.setWorldAndResolution(mc, width, height);
+            refreshControls = false;
+        }
     }
 
     void draw(boolean controls, float partialTicks) {
@@ -53,7 +62,7 @@ final class MenuLayout {
         } finally {
             GL11.glEnable(GL11.GL_ALPHA_TEST);
         }
-        if (PanoramaConfig.titleGradient && (custom == null || custom.panoramaxxing$hasGradient())) {
+        if (PanoramaRenderer.gradient() && (custom == null || custom.panoramaxxing$hasGradient())) {
             PanoramaGradient.draw(screen.width, screen.height);
         }
     }

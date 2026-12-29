@@ -18,13 +18,15 @@ final class ReviewPanel extends Gui {
     private int width;
     private int height;
 
-    void resize(Minecraft mc, int screenWidth, int screenHeight) {
-        int available = Math.max(1, screenHeight - 82);
-        double scale = Math.min((screenWidth - 16.0) / mc.displayWidth, (double) available / mc.displayHeight);
+    void resize(Minecraft mc, int screenWidth, int screenHeight, int rail) {
+        int start = rail > 0 ? 29 : 54;
+        int margin = rail > 0 ? rail + 13 : 8;
+        int available = Math.max(1, screenHeight - start - 32);
+        double scale = Math.min((screenWidth - margin - 8.0) / mc.displayWidth, (double) available / mc.displayHeight);
         width = Math.max(1, (int) Math.round(mc.displayWidth * scale));
         height = Math.max(1, (int) Math.round(mc.displayHeight * scale));
-        left = (screenWidth - width) / 2;
-        top = 26 + (available - height) / 2;
+        left = margin + (screenWidth - margin - 8 - width) / 2;
+        top = start + (available - height) / 2;
     }
 
     int height() {
@@ -52,8 +54,8 @@ final class ReviewPanel extends Gui {
             GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, sourceWidth, sourceHeight);
         }
         GL11.glDisable(GL11.GL_DEPTH_TEST);
-        drawGradientRect(0, 0, screenWidth, screenHeight, 0xFF1B1E25, 0xFF101216);
-        drawRect(left - 1, top - 1, left + width + 1, top + height + 1, 0xFF787D87);
+        drawGradientRect(0, 0, screenWidth, screenHeight, 0xFF202020, 0xFF101010);
+        drawRect(left - 1, top - 1, left + width + 1, top + height + 1, 0xFF808080);
         GL11.glColor4f(1, 1, 1, 1);
         func_152125_a(left, top, 0, 1, 1, -1, width, height, 1, 1);
         GL11.glEnable(GL11.GL_DEPTH_TEST);

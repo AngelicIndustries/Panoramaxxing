@@ -30,6 +30,10 @@ public final class LoadingPanorama {
         lastFrame = Minecraft.getSystemTime();
     }
 
+    static Framebuffer scene() {
+        return scene;
+    }
+
     public static boolean isDrawing() {
         return drawing;
     }
@@ -56,6 +60,8 @@ public final class LoadingPanorama {
         try {
             releaseBuffers();
             scene = new Framebuffer(mc.displayWidth, mc.displayHeight, false);
+            // Shader.loadShader clears the output and writes RGB only. FluxLoading samples its alpha too.
+            scene.setFramebufferColor(0, 0, 0, 1);
             target = GL30.glGenFramebuffers();
             GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, target);
             GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, texture, 0);
@@ -68,7 +74,14 @@ public final class LoadingPanorama {
         }
     }
 
-    public static void draw() {
+    private static boolean fading;
+
+    static boolean fading() {
+        return fading;
+    }
+
+    public static void draw(boolean fadeOut) {
+        fading = fadeOut;
         if (scene == null) return;
         Minecraft mc = Minecraft.getMinecraft();
         Framebuffer main = mc.getFramebuffer();
@@ -104,7 +117,7 @@ public final class LoadingPanorama {
             GL11.glLoadIdentity();
             float ticks = partialTicks + (Minecraft.getSystemTime() - lastFrame) / 50f;
             if (menu instanceof CustomPanorama) {
-                ((CustomPanorama) menu).panoramaxxing$drawBackground();
+                ((CustomPanorama) menu).panoramaxxing$drawBackground(menu.width, menu.height);
             } else {
                 ((AccessorGuiMainMenu) menu).panoramaxxing$renderSkybox(0, 0, ticks);
             }

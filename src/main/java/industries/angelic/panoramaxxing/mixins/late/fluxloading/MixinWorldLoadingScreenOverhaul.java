@@ -18,6 +18,8 @@ public abstract class MixinWorldLoadingScreenOverhaul {
 
     @Shadow
     private static Texture2D texture;
+    @Shadow
+    private static double extraWaitTime;
 
     @Inject(method = "tryReadFromLocalLast", at = @At("HEAD"), cancellable = true)
     private static void panoramaxxing$useMenu(String folder, CallbackInfo ci) {
@@ -35,7 +37,7 @@ public abstract class MixinWorldLoadingScreenOverhaul {
     // FluxLoading still controls the loading text, chunk wait, shader effects and fade.
     @Inject(method = "drawOverlay(D)V", at = @At("HEAD"))
     private static void panoramaxxing$refresh(double time, CallbackInfo ci) {
-        LoadingPanorama.draw();
+        LoadingPanorama.draw(time >= extraWaitTime);
     }
 
     @Inject(

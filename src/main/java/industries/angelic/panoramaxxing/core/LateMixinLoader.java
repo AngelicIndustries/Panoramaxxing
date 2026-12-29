@@ -23,9 +23,10 @@ public final class LateMixinLoader implements ILateMixinLoader {
         if (!FMLLaunchHandler.side()
             .isClient()) return Collections.emptyList();
         List<String> mixins = new ArrayList<>();
-        if (loadedMods.contains("CustomMainMenu")) {
+        if (loadedMods.contains("CustomMainMenu") || loadedMods.contains("custommainmenu")) {
             mixins.add("custommainmenu.MixinGuiCustom");
             mixins.add("custommainmenu.AccessorPanorama");
+            mixins.add("custommainmenu.AccessorActionOpenGUI");
         }
         if (loadedMods.contains("angelica")) mixins.add("angelica.MixinPanoramaRenderer");
         if (loadedMods.contains("fluxloading")) mixins.add("fluxloading.MixinWorldLoadingScreenOverhaul");

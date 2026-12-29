@@ -24,7 +24,8 @@ public final class PanoramaConfig {
     private static Configuration config;
     private static Property selected;
 
-    public static boolean sharpPanorama;
+    static PanoramaColour colour = PanoramaColour.OFF;
+    static PanoramaBlur blur = PanoramaBlur.DEFAULT;
     public static boolean titleGradient = true;
     public static boolean fluxLoadingPanorama;
     public static boolean hideSelfInFreecam = true;
@@ -32,23 +33,38 @@ public final class PanoramaConfig {
     static int pitch = DEFAULT_PITCH;
     static int verticalFov = DEFAULT_FOV;
 
-    static boolean customCamera() {
-        return customCamera(sharpPanorama, rotationSpeed);
-    }
+    static boolean showGalleryButton;
+    static LegacyStyle legacy = new LegacyStyle();
+    static boolean legacyGradient;
+    private static final String STYLE = CATEGORY + ".blurlegacy";
 
-    static boolean customCamera(boolean sharp, double speed) {
-        return sharp || speed != DEFAULT_SPEED || pitch != DEFAULT_PITCH || verticalFov != DEFAULT_FOV;
+    static boolean customCamera(double speed) {
+        return speed != DEFAULT_SPEED || pitch != DEFAULT_PITCH || verticalFov != DEFAULT_FOV;
     }
 
     private PanoramaConfig() {}
 
     public static void init(File file) {
+        LegacyBlur.connect();
+        PickerCompat.connect();
         config = new Configuration(file);
+        if (config.hasKey(CATEGORY, "sharpPanorama")) {
+            Property legacy = config.getCategory(CATEGORY)
+                .remove("sharpPanorama");
+            if (!config.hasKey(CATEGORY, "blurStrength") && legacy.getBoolean(false)) {
+                config.get(CATEGORY, "blurStrength", PanoramaBlur.DEFAULT.strength)
+                    .setValue(0);
+            }
+        }
         config.setCategoryPropertyOrder(
             CATEGORY,
             new ArrayList<>(
                 Arrays.asList(
-                    "sharpPanorama",
+                    "showGalleryButton",
+                    "blurStrength",
+                    "blurType",
+                    "colourFilter",
+                    "filterStrength",
                     "titleGradient",
                     "rotationSpeed",
                     "pitch",
@@ -72,7 +88,10 @@ public final class PanoramaConfig {
 
     @SubscribeEvent
     public void onConfigChanged(ConfigChangedEvent.OnConfigChangedEvent event) {
-        if (Panoramaxxing.MODID.equals(event.modID)) sync();
+        if (!Panoramaxxing.MODID.equals(event.modID)) return;
+        boolean wasVisible = showGalleryButton;
+        sync();
+        if (wasVisible != showGalleryButton) MenuLayout.invalidateControls();
     }
 
     static String selection() {
@@ -92,12 +111,65 @@ public final class PanoramaConfig {
                 MenuPanorama.DEFAULT,
                 "Choose a saved capture. Default restores the resource pack or Custom Main Menu scene.")
             .setLanguageKey(PREFIX + "menuPanorama");
-        sharpPanorama = config.getBoolean(
-            "sharpPanorama",
+        showGalleryButton = config.getBoolean(
+            "showGalleryButton",
             CATEGORY,
-            false,
-            "Render at display resolution. Turn off to keep the original panorama blur.",
-            PREFIX + "sharpPanorama");
+            true,
+            "Show the painting button beside Language on the main menu.",
+            PREFIX + "showGalleryButton");
+        int strength = slider(
+            "blurStrength",
+            PanoramaBlur.DEFAULT.strength,
+            0,
+            100,
+            "Zero renders at display resolution without blur. Vanilla at 50 keeps the original menu renderer.");
+        Property type = config
+            .get(
+                CATEGORY,
+                "blurType",
+                PanoramaBlur.DEFAULT.type.name(),
+                "Choose Vanilla, Gaussian, Box or optional BlurLegacy. Zero strength disables blur.")
+            .setLanguageKey(PREFIX + "blurType");
+        boolean offerLegacy = LegacyBlur.available() || PanoramaBlur.Type.BlurLegacy.name()
+            .equals(type.getString());
+        type.setValidValues(
+            Arrays.stream(PanoramaBlur.Type.values())
+                .filter(t -> offerLegacy || t != PanoramaBlur.Type.BlurLegacy)
+                .map(Enum::name)
+                .toArray(String[]::new));
+        try {
+            PanoramaBlur.Type preset = PanoramaBlur.Type.valueOf(type.getString());
+            Property old = config.getCategory(CATEGORY)
+                .remove("useBlurLegacyRadius");
+            if (old != null && old.getBoolean(true) && preset == PanoramaBlur.Type.BlurLegacy && strength > 0) {
+                strength = LegacyStyle.DEFAULT_RADIUS;
+                config.getCategory(CATEGORY)
+                    .get("blurStrength")
+                    .setValue(strength);
+            }
+            blur = new PanoramaBlur(preset, strength);
+        } catch (IllegalArgumentException invalid) {
+            type.setValue(PanoramaBlur.DEFAULT.type.name());
+            blur = new PanoramaBlur(PanoramaBlur.DEFAULT.type, strength);
+        }
+        Property filter = config
+            .get(
+                CATEGORY,
+                "colourFilter",
+                PanoramaColour.Filter.None.name(),
+                "Colour filter for the panorama background. Menu text and buttons keep their colours.")
+            .setValidValues(
+                Arrays.stream(PanoramaColour.Filter.values())
+                    .map(Enum::name)
+                    .toArray(String[]::new))
+            .setLanguageKey(PREFIX + "colourFilter");
+        int amount = slider("filterStrength", 100, 0, 100, "Blend the colour filter with the original panorama.");
+        try {
+            colour = new PanoramaColour(PanoramaColour.Filter.valueOf(filter.getString()), amount);
+        } catch (IllegalArgumentException invalid) {
+            filter.setValue(PanoramaColour.Filter.None.name());
+            colour = new PanoramaColour(PanoramaColour.Filter.None, amount);
+        }
         titleGradient = config.getBoolean(
             "titleGradient",
             CATEGORY,
@@ -108,15 +180,15 @@ public final class PanoramaConfig {
             CATEGORY,
             "rotationSpeed",
             DEFAULT_SPEED,
-            "Degrees per second (-60 to 60). Zero stops rotation. Negative values reverse it. Reset all three camera settings for vanilla motion with blur.",
+            "Degrees per second (-60 to 60). Zero stops rotation. Negative values reverse it. Reset all three camera settings for vanilla motion.",
             -60.0,
             60.0)
             .setLanguageKey(PREFIX + "rotationSpeed");
         double value = speed.getDouble();
         rotationSpeed = Double.isFinite(value) ? Math.max(-60.0, Math.min(60.0, value)) : DEFAULT_SPEED;
         if (value != rotationSpeed) speed.setValue(rotationSpeed);
-        pitch = angle("pitch", DEFAULT_PITCH, -90, 90, "Tilt in degrees. Positive looks down, negative looks up.");
-        verticalFov = angle("verticalFov", DEFAULT_FOV, 20, 120, "Vertical field of view in degrees.");
+        pitch = slider("pitch", DEFAULT_PITCH, -90, 90, "Tilt in degrees. Positive looks down, negative looks up.");
+        verticalFov = slider("verticalFov", DEFAULT_FOV, 20, 120, "Vertical field of view in degrees.");
         fluxLoadingPanorama = config.getBoolean(
             "fluxLoadingPanorama",
             CATEGORY,
@@ -129,11 +201,89 @@ public final class PanoramaConfig {
             true,
             "Hide your own player in captures from a detached camera or tripod. Leaves the live view unchanged.",
             PREFIX + "hideSelfInFreecam");
+        if (LegacyBlur.available()) {
+            config.getCategory(STYLE)
+                .setLanguageKey(PREFIX + "blurLegacy");
+            legacyGradient = config.getBoolean(
+                "gradient",
+                STYLE,
+                false,
+                "Use the custom gradient when the panorama gradient is enabled.",
+                PREFIX + "legacyGradient");
+            legacy = readStyle();
+        } else if (config.hasCategory(STYLE)) config.getCategory(STYLE)
+            .setShowInGui(false);
         if (config.hasChanged()) config.save();
     }
 
-    private static int angle(String name, int initial, int min, int max, String comment) {
-        Property property = config.get(CATEGORY, name, initial, comment, min, max)
+    private static LegacyStyle readStyle() {
+        LegacyStyle result = new LegacyStyle();
+        Property scale = config.get(STYLE, "downsample", "Auto", "Render resolution for the blur pass.")
+            .setValidValues(new String[] { "Auto", "1x", "2x", "4x" })
+            .setLanguageKey(PREFIX + "downsample");
+        switch (scale.getString()) {
+            case "1x":
+                result.downsample = 1;
+                break;
+            case "2x":
+                result.downsample = 2;
+                break;
+            case "4x":
+                result.downsample = 4;
+                break;
+            default:
+                scale.setValue("Auto");
+        }
+        result.start = argb("gradientStartColor", result.start);
+        result.end = argb("gradientEndColor", result.end);
+        result.angle = slider(STYLE, "gradientRotation", 0, 0, 360, "Gradient angle in degrees.");
+        result.rainbow = config.getBoolean(
+            "rainbowMode",
+            STYLE,
+            false,
+            "Cycle colours and keep each endpoint's opacity.",
+            PREFIX + "rainbowMode");
+        result.fadeIn = slider(STYLE, "fadeTime", result.fadeIn, 0, 2000, "Fade in duration in milliseconds.");
+        result.fadeOut = slider(STYLE, "fadeOutTime", result.fadeOut, 0, 2000, "Fade out duration in milliseconds.");
+        result.blurCurve = curve("blurAnimationCurve");
+        result.backgroundCurve = curve("backgroundAnimationCurve");
+        return result;
+    }
+
+    private static int argb(String name, int fallback) {
+        Property p = config.get(STYLE, name, LegacyStyle.hex(fallback), "Eight hex digits in AARRGGBB order.")
+            .setLanguageKey(PREFIX + name)
+            .setValidationPattern(java.util.regex.Pattern.compile("[a-fA-F0-9]{8}"));
+        PickerCompat.configure(p);
+        try {
+            return LegacyStyle.color(p.getString());
+        } catch (IllegalArgumentException invalid) {
+            p.setValue(LegacyStyle.hex(fallback));
+            return fallback;
+        }
+    }
+
+    private static LegacyStyle.Curve curve(String name) {
+        Property p = config.get(STYLE, name, LegacyStyle.Curve.SINE.name(), "Transition easing.")
+            .setLanguageKey(PREFIX + name)
+            .setValidValues(
+                Arrays.stream(LegacyStyle.Curve.values())
+                    .map(Enum::name)
+                    .toArray(String[]::new));
+        try {
+            return LegacyStyle.Curve.valueOf(p.getString());
+        } catch (IllegalArgumentException invalid) {
+            p.setValue("SINE");
+            return LegacyStyle.Curve.SINE;
+        }
+    }
+
+    private static int slider(String name, int initial, int min, int max, String comment) {
+        return slider(CATEGORY, name, initial, min, max, comment);
+    }
+
+    private static int slider(String category, String name, int initial, int min, int max, String comment) {
+        Property property = config.get(category, name, initial, comment, min, max)
             .setLanguageKey(PREFIX + name)
             .setConfigEntryClass(NumberSliderEntry.class);
         int value = Math.max(min, Math.min(max, property.getInt()));

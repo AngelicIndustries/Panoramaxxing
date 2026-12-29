@@ -8,7 +8,9 @@ dependencies {
     runtimeOnlyNonPublishable("com.github.GTNewHorizons:ModularUI2:2.4.7-1.7.10:dev")
     runtimeOnlyNonPublishable("ganymedes01.etfuturum:Et-Futurum-Requiem:2.7.8-GTNH:dev")
     runtimeOnlyNonPublishable("curse.maven:archaicfix-677782:6785842")
-    runtimeOnlyNonPublishable("industries.angelic.angellib:AngelLib:1.0.4:dev")
+    // The optional picker can be tested before its first AngelLib release.
+    def localAngelLib = file("run/localMods/angellib-dev.jar")
+    runtimeOnlyNonPublishable(localAngelLib.isFile() ? files(localAngelLib) : "industries.angelic.angellib:AngelLib:1.0.4:dev")
     runtimeOnlyNonPublishable("com.falsepattern:forgelin-mc1.7.10:2.4.3-2.4.10")
     runtimeOnlyNonPublishable("com.falsepattern:falsepatternlib-mc1.7.10:1.12.2:dev")
     runtimeOnlyNonPublishable("industries.angelic.vintageresourcify:VintageResourcify:1.0.6:dev") {

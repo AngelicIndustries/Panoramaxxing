@@ -4,9 +4,10 @@ import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
-import java.util.regex.Pattern;
+import java.util.Map;
 
 import javax.imageio.ImageIO;
 
@@ -29,8 +30,6 @@ import industries.angelic.panoramaxxing.Panoramaxxing;
 public final class MenuPanorama {
 
     static final String DEFAULT = "Default";
-    private static final Pattern NAME = Pattern
-        .compile("[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}[.][0-9]{2}[.][0-9]{2}(_[0-9]+)?");
     private static MenuPanorama selected = new MenuPanorama("capture");
     static MenuPanorama preview = new MenuPanorama("preview");
 
@@ -38,7 +37,7 @@ public final class MenuPanorama {
     private final FaceTexture[] textures = new FaceTexture[6];
     private final FaceTexture vignette = new FaceTexture();
     private boolean hasVignette;
-    PanoramaFrame frame;
+    PanoramaSettings settings = new PanoramaSettings();
     int faceSize;
     private String loaded = DEFAULT;
 
@@ -56,14 +55,14 @@ public final class MenuPanorama {
         PanoramaConfig.select(selected.loaded);
     }
 
-    static PanoramaFrame selectedFrame() {
-        return selected.frame;
+    static PanoramaSettings selectedSettings() {
+        return selected.settings;
     }
 
-    boolean saveFrame(PanoramaFrame value) {
+    boolean saveSettings(PanoramaSettings value) {
         try {
-            PanoramaFrame.write(new File(root(), loaded), value);
-            frame = value;
+            value.write(new File(root(), loaded));
+            settings = value;
             return true;
         } catch (IOException e) {
             LogManager.getLogger("Panoramaxxing")
@@ -85,21 +84,34 @@ public final class MenuPanorama {
     }
 
     static List<String> choices() {
+        List<String> names = captures();
+        names.add(0, DEFAULT);
+        return names;
+    }
+
+    static List<String> captures() {
         List<String> names = new ArrayList<>();
+        Map<String, Long> timestamps = new HashMap<>();
         File[] directories = root().listFiles(File::isDirectory);
         if (directories != null) {
             for (File dir : directories) {
-                if (!NAME.matcher(dir.getName())
-                    .matches()) continue;
+                if (!PanoramaFiles.validName(dir.getName())) continue;
                 boolean complete = true;
                 for (int i = 0; i < 6; i++) {
                     if (!face(dir, i).isFile()) complete = false;
                 }
-                if (complete) names.add(dir.getName());
+                if (complete) {
+                    names.add(dir.getName());
+                    // Editing frame.properties changes the directory timestamp, not the capture.
+                    timestamps.put(dir.getName(), face(dir, 0).lastModified());
+                }
             }
         }
-        names.sort(Collections.reverseOrder());
-        names.add(0, DEFAULT);
+        names.sort(
+            Comparator.<String>comparingLong(timestamps::get)
+                .thenComparingInt(String::length)
+                .thenComparing(Comparator.naturalOrder())
+                .reversed());
         return names;
     }
 
@@ -121,12 +133,11 @@ public final class MenuPanorama {
             for (FaceTexture texture : textures) texture.deleteGlTexture();
             vignette.deleteGlTexture();
             hasVignette = false;
-            frame = null;
+            settings = new PanoramaSettings();
             loaded = DEFAULT;
             return true;
         }
-        if (!NAME.matcher(name)
-            .matches()) return false;
+        if (!PanoramaFiles.validName(name)) return false;
         File directory = new File(root(), name);
         BufferedImage[] images = new BufferedImage[6];
         try {
@@ -164,7 +175,7 @@ public final class MenuPanorama {
             }
         }
         faceSize = images[0].getWidth();
-        frame = PanoramaFrame.read(directory);
+        settings = PanoramaSettings.read(directory);
         loaded = name;
         return true;
     }

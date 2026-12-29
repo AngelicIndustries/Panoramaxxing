@@ -1,8 +1,10 @@
 package industries.angelic.panoramaxxing.client;
 
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CancellationException;
+import java.util.function.Consumer;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiChat;
@@ -13,6 +15,7 @@ import net.minecraft.command.ICommandSender;
 import net.minecraft.command.WrongUsageException;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraftforge.client.ClientCommandHandler;
+import net.minecraftforge.client.event.GuiScreenEvent;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.client.event.RenderHandEvent;
 import net.minecraftforge.common.MinecraftForge;
@@ -29,24 +32,30 @@ import cpw.mods.fml.common.gameevent.TickEvent;
 
 public final class PanoramaCapture extends CommandBase {
 
-    private static final int DEFAULT_SIZE = 1024;
     private static final long SETTLE_WAIT_MS = 5000;
     private static PanoramaCapture instance;
     private final KeyBinding key = CaptureKey.create();
-    private String previewName;
+    private Consumer<Minecraft> openViewer;
     private EntityLivingBase pending;
     private int size;
+    private String captureName;
     private long nextCheck;
     private long settleDeadline;
     private final CaptureToast toast = new CaptureToast();
     private PanoramaFiles.Writer writer;
+    private CaptureSetup setup;
+    private CaptureToast progress;
 
     public static boolean click(int x, int y) {
         return instance != null && instance.toast.click(instance, x, y);
     }
 
     void preview(String name) {
-        if (pending == null && writer == null) previewName = name;
+        if (pending != null || writer != null) return;
+        openViewer = mc -> {
+            if (MenuPanorama.DEFAULT.equals(name) || !MenuPanorama.preview.read(name)) notice("invalid");
+            else mc.displayGuiScreen(new PanoramaPreview(name, mc.renderViewEntity, null));
+        };
     }
 
     public static void init() {
@@ -58,6 +67,15 @@ public final class PanoramaCapture extends CommandBase {
             .bus()
             .register(capture);
         MinecraftForge.EVENT_BUS.register(capture);
+    }
+
+    @SubscribeEvent
+    public void openGallery(GuiScreenEvent.ActionPerformedEvent.Pre event) {
+        if (!(event.button instanceof GalleryButton)) return;
+        event.setCanceled(true);
+        Minecraft mc = Minecraft.getMinecraft();
+        event.button.func_146113_a(mc.getSoundHandler());
+        mc.displayGuiScreen(new PanoramaGallery(event.gui));
     }
 
     @Override
@@ -81,9 +99,9 @@ public final class PanoramaCapture extends CommandBase {
             use(MenuPanorama.DEFAULT);
             return;
         }
-        if (args.length >= 1 && args.length <= 2 && (args[0].equals("use") || args[0].equals("preview"))) {
+        if (args.length >= 1 && (args[0].equals("use") || args[0].equals("preview"))) {
             String name;
-            if (args.length == 2) name = args[1];
+            if (args.length > 1) name = String.join(" ", Arrays.copyOfRange(args, 1, args.length));
             else {
                 List<String> choices = MenuPanorama.choices();
                 if (choices.size() < 2) {
@@ -98,11 +116,15 @@ public final class PanoramaCapture extends CommandBase {
         }
         if (args.length > 1) throw new WrongUsageException(getCommandUsage(sender));
         if (args.length == 0) {
-            request(DEFAULT_SIZE);
+            if (pending == null && writer == null) openViewer = this::openSetup;
             return;
         }
         String arg = args[0];
         switch (arg) {
+            case "gallery":
+                if (pending == null && writer == null)
+                    openViewer = mc -> mc.displayGuiScreen(new PanoramaGallery(null));
+                break;
             case "cancel":
                 if (pending == null && writer == null) notice("idle");
                 else cancel();
@@ -110,7 +132,11 @@ public final class PanoramaCapture extends CommandBase {
             case "512":
             case "1024":
             case "2048":
-                request(Integer.parseInt(arg));
+                if (pending == null && writer == null) openViewer = mc -> {
+                    CaptureSetup screen = new CaptureSetup(this);
+                    mc.displayGuiScreen(screen);
+                    if (mc.currentScreen == screen) screen.start(Integer.parseInt(arg));
+                };
                 break;
             default:
                 throw new WrongUsageException(getCommandUsage(sender));
@@ -125,25 +151,21 @@ public final class PanoramaCapture extends CommandBase {
     @SubscribeEvent
     public void tick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
-        toast.endInputTick();
         Minecraft mc = Minecraft.getMinecraft();
         if (pending != null && (mc.theWorld != pending.worldObj || mc.renderViewEntity != pending
-            || (mc.currentScreen != null && !(mc.currentScreen instanceof GuiChat))
+            || mc.currentScreen != setup
             || mc.thePlayer == null
             || mc.thePlayer.isDead)) cancel();
         // GuiChat closes itself after dispatching a typed command. Open the viewer on the next tick.
-        if (previewName != null) {
-            String name = previewName;
-            previewName = null;
+        if (openViewer != null) {
+            Consumer<Minecraft> open = openViewer;
+            openViewer = null;
             if (mc.theWorld != null && mc.renderViewEntity != null
-                && (mc.currentScreen == null || mc.currentScreen instanceof GuiChat)) {
-                if (MenuPanorama.DEFAULT.equals(name) || !MenuPanorama.preview.read(name)) notice("invalid");
-                else mc.displayGuiScreen(new PanoramaPreview(name, mc.renderViewEntity));
-            }
+                && (mc.currentScreen == null || mc.currentScreen instanceof GuiChat)) open.accept(mc);
         }
         if (key.isPressed() && mc.currentScreen == null) {
             if (pending != null || writer != null) cancel();
-            else request(DEFAULT_SIZE);
+            else openSetup(mc);
         }
     }
 
@@ -157,26 +179,40 @@ public final class PanoramaCapture extends CommandBase {
         toast.finish(MenuPanorama.DEFAULT.equals(name) ? "reset" : "using", null);
     }
 
-    private void request(int resolution) {
+    private void openSetup(Minecraft mc) {
+        if (mc.theWorld != null && mc.renderViewEntity != null) mc.displayGuiScreen(new CaptureSetup(this));
+    }
+
+    boolean request(CaptureSetup screen, CaptureToast progress, int resolution, String name) {
         Minecraft mc = Minecraft.getMinecraft();
-        if (writer != null || pending != null) return;
-        if (mc.theWorld == null || mc.renderViewEntity == null) return;
+        if (writer != null || pending != null || mc.theWorld == null || mc.renderViewEntity == null) return false;
+        toast.clear();
+        this.setup = screen;
+        this.progress = progress;
         pending = mc.renderViewEntity;
         size = resolution;
+        captureName = name;
         nextCheck = Minecraft.getSystemTime() + 2000;
         settleDeadline = 0;
-        toast.start();
+        progress.start();
+        return true;
     }
 
     void cancel() {
         if (writer != null && !writer.cancel()) return;
         pending = null;
-        toast.finish("cancelled", null);
+        finish("cancelled", null);
+    }
+
+    private void finish(String status, String name) {
+        if (progress != null) progress.finish(status, name);
+        progress = null;
+        setup = null;
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public void thumbnail(RenderGameOverlayEvent.Pre event) {
-        if (pending != null && event.type == RenderGameOverlayEvent.ElementType.ALL) toast.thumbnail();
+        if (pending != null && event.type == RenderGameOverlayEvent.ElementType.ALL) progress.thumbnail();
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
@@ -194,8 +230,7 @@ public final class PanoramaCapture extends CommandBase {
         long now = Minecraft.getSystemTime();
         if (now < nextCheck) return;
         Minecraft mc = Minecraft.getMinecraft();
-        if ((mc.currentScreen != null && !(mc.currentScreen instanceof GuiChat)) || pending != mc.renderViewEntity
-            || pending.worldObj != mc.theWorld) {
+        if (mc.currentScreen != setup || pending != mc.renderViewEntity || pending.worldObj != mc.theWorld) {
             cancel();
             return;
         }
@@ -203,28 +238,28 @@ public final class PanoramaCapture extends CommandBase {
         boolean lighting = SupernovaLighting.pending(pending, mc.gameSettings.renderDistanceChunks);
         if (terrain == DistantTerrain.LOADING || lighting) {
             if (settleDeadline == 0) settleDeadline = now + SETTLE_WAIT_MS;
-            toast.waiting();
+            progress.waiting();
             // Leave normal frames running for light updates, terrain uploads and cancellation.
             if (now < settleDeadline) {
                 nextCheck = Math.min(now + 250, settleDeadline);
                 return;
             }
-            toast.timeout(lighting);
+            progress.timeout(lighting);
         }
         pending = null;
         int maxSize = GL11.glGetInteger(GL11.GL_MAX_TEXTURE_SIZE);
         if (!OpenGlHelper.isFramebufferEnabled() || size > maxSize) {
-            toast.finish("framebuffer", null);
+            finish("framebuffer", null);
             return;
         }
         try {
             int resolution = size;
             CubeCapture capture = CubeCapture
-                .render(mc, resolution, maxSize, event.renderTickTime, terrain != DistantTerrain.OFF, toast);
+                .render(mc, resolution, maxSize, event.renderTickTime, terrain != DistantTerrain.OFF, progress);
             Path root = mc.mcDataDir.toPath()
                 .resolve("panoramas");
             writer = new PanoramaFiles.Writer();
-            toast.writing(writer);
+            progress.writing(writer);
             new Thread(() -> write(mc, root, resolution, capture), "Panoramaxxing PNG writer").start();
         } catch (CancellationException e) {
             cancel();
@@ -235,12 +270,12 @@ public final class PanoramaCapture extends CommandBase {
 
     private void write(Minecraft mc, Path root, int resolution, CubeCapture capture) {
         try {
-            String name = PanoramaFiles.save(root, resolution, capture, writer)
+            String name = PanoramaFiles.save(root, captureName, resolution, capture, writer)
                 .getFileName()
                 .toString();
             mc.func_152344_a(() -> {
                 writer = null;
-                if (mc.thePlayer != null) toast.finish("saved", name);
+                finish("saved", name);
             });
         } catch (CancellationException e) {
             mc.func_152344_a(() -> { writer = null; });
@@ -253,7 +288,7 @@ public final class PanoramaCapture extends CommandBase {
         writer = null;
         LogManager.getLogger("Panoramaxxing")
             .error("Panorama capture failed", e);
-        toast.finish("failed", null);
+        finish("failed", null);
     }
 
     static void applied() {

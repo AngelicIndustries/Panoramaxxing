@@ -10,7 +10,6 @@ import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.client.resources.I18n;
-import net.minecraft.client.settings.GameSettings;
 import net.minecraft.client.shader.Framebuffer;
 import net.minecraft.init.Items;
 import net.minecraft.util.ResourceLocation;
@@ -24,7 +23,7 @@ import org.lwjgl.opengl.GLContext;
 import industries.angelic.panoramaxxing.Panoramaxxing;
 import industries.angelic.panoramaxxing.mixins.early.minecraft.AccessorGuiAchievement;
 
-/** One capture notification. Only the render thread touches the thumbnail or the GUI. */
+/** Shared achievement panel for embedded capture progress and short HUD notifications. */
 final class CaptureToast extends Gui {
 
     private static final int WIDTH = 176;
@@ -35,10 +34,6 @@ final class CaptureToast extends Gui {
         "textures/gui/achievement/achievement_background.png");
     private static final ResourceLocation CROSS = new ResourceLocation(Panoramaxxing.MODID, "textures/cross.png");
     private static final ResourceLocation CLICK = new ResourceLocation("gui.button.press");
-    // Wawel Auth's LoadingSpinner, with the same clockwise arc and fading tail.
-    private static final int[][] RING = { { 3, 0 }, { 4, 0 }, { 5, 1 }, { 6, 2 }, { 6, 3 }, { 6, 4 }, { 5, 5 },
-        { 4, 6 }, { 3, 6 }, { 2, 6 }, { 1, 5 }, { 0, 4 }, { 0, 3 }, { 0, 2 }, { 1, 1 }, { 2, 0 } };
-
     private final Minecraft mc = Minecraft.getMinecraft();
     private Framebuffer icon;
     private boolean needIcon;
@@ -84,10 +79,26 @@ final class CaptureToast extends Gui {
         busy = false;
     }
 
-    void clear() {
+    boolean busy() {
+        return busy;
+    }
+
+    String saved() {
+        return saved;
+    }
+
+    boolean visible() {
+        return label != null;
+    }
+
+    void releaseIcon() {
         if (icon != null) icon.deleteFramebuffer();
         icon = null;
         needIcon = false;
+    }
+
+    void clear() {
+        releaseIcon();
         warning = label = saved = null;
         dismissAt = 0;
         polledClick = false;
@@ -95,8 +106,8 @@ final class CaptureToast extends Gui {
         busy = false;
     }
 
-    private static String text(String key, Object... args) {
-        return I18n.format("panoramaxxing.toast." + key, args);
+    private static String text(String key) {
+        return I18n.format("panoramaxxing.toast." + key);
     }
 
     // Queue a tiny center crop on the GPU before the HUD. No full-size screenshot or CPU readback.
@@ -142,12 +153,18 @@ final class CaptureToast extends Gui {
             return;
         }
         if (mc.currentScreen != null && !(mc.currentScreen instanceof GuiChat)) return;
-        if (needIcon) thumbnail();
+        paint(mc.displayWidth, mc.displayHeight, null, now);
+    }
+
+    void drawEmbedded(int w, int h, int mouseX, int mouseY) {
+        x = (w - WIDTH) / 2;
+        y = h / 2 - 16;
+        GL11.glColor4f(1, 1, 1, 1);
         if (busy && writer != null) {
             int done = writer.written;
             progress = 66 + 34 * done / 6;
         }
-        paint(mc.displayWidth, mc.displayHeight, null, now);
+        drawPanel(Minecraft.getSystemTime(), true, mouseX - x, mouseY - y);
     }
 
     // The six faces must share a single game tick. On slow captures, present the previous
@@ -158,10 +175,8 @@ final class CaptureToast extends Gui {
         if (now - lastSwap < 65 || !GLContext.getCapabilities().OpenGL30) return;
         lastSwap = now;
         paint(width, height, main, now);
-        // Only poll the pointer when the player has released it for the cancel button.
-        boolean cursor = mc.currentScreen instanceof GuiChat;
-        Display.update(cursor);
-        if (cursor && Mouse.isButtonDown(0)) {
+        Display.update(true);
+        if (Mouse.isButtonDown(0)) {
             ScaledResolution scale = new ScaledResolution(mc, width, height);
             int mx = Mouse.getX() * scale.getScaledWidth() / width - x;
             int my = scale.getScaledHeight() - Mouse.getY() * scale.getScaledHeight() / height - 1 - y;
@@ -215,11 +230,14 @@ final class CaptureToast extends Gui {
             GL11.glEnable(GL11.GL_BLEND);
             GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
             GL11.glColor4f(1, 1, 1, 1);
-            x = w - WIDTH;
-            y = ((AccessorGuiAchievement) mc.guiAchievement).panoramaxxing$started() == 0 ? 0 : 33;
-            int mx = Mouse.getX() * w / width - x;
-            int my = h - Mouse.getY() * h / height - 1 - y;
-            drawPanel(now, mc.currentScreen instanceof GuiChat, mx, my);
+            int mx = Mouse.getX() * w / width;
+            int my = h - Mouse.getY() * h / height - 1;
+            if (previous != null) drawEmbedded(w, h, mx, my);
+            else {
+                x = w - WIDTH;
+                y = ((AccessorGuiAchievement) mc.guiAchievement).panoramaxxing$started() == 0 ? 0 : 33;
+                drawPanel(now, mc.currentScreen instanceof GuiChat, mx - x, my - y);
+            }
         } finally {
             if (previous != null) {
                 GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, read);
@@ -244,27 +262,18 @@ final class CaptureToast extends Gui {
                 .bindTexture(TextureMap.locationItemsTexture);
             drawTexturedModelRectFromIcon(x + 8, y + 8, Items.painting.getIconFromDamage(0), 16, 16);
         } else if (icon != null && (now - started >= 180 || !busy)) {
+            // Only the world's RGB is meaningful. GUI shaders can leave zero alpha in the main target.
+            GL11.glPushAttrib(GL11.GL_ENABLE_BIT);
+            GL11.glDisable(GL11.GL_ALPHA_TEST);
+            GL11.glDisable(GL11.GL_BLEND);
             icon.bindFramebufferTexture();
             func_146110_a(x + 8, y + 8, 0, 0, 16, 16, 16, 16);
+            GL11.glPopAttrib();
         } else {
-            for (int i = 0; i < 11; i++) {
-                int[] p = RING[(int) ((now / 60 + 16 - i) % 16)];
-                int px = x + 12 + p[0], py = y + 12 + p[1];
-                drawRect(px, py, px + 1, py + 1, (255 * (11 - i) / 11 << 24) | 0xFFFFFF);
-            }
+            LoadingSpinner.draw(x + 15, y + 15, now);
         }
         if (busy) drawProgress(now);
-        else mc.fontRenderer.drawString(label, x + 30, y + (saved == null ? 12 : 6), 0xFFFF55);
-        if (saved != null) {
-            if (cursor) {
-                boolean row = mx >= 26 && mx < CROSS_LEFT - 2 && my >= 15 && my < 30;
-                mc.fontRenderer.drawString(text("preview"), x + 30, y + 18, row && mx < 94 ? 0xFFFFFF : 0x55FFFF);
-                mc.fontRenderer.drawString(text("use"), x + 99, y + 18, row && mx >= 94 ? 0xFFFFFF : 0x55FFFF);
-            } else {
-                String key = GameSettings.getKeyDisplayString(mc.gameSettings.keyBindChat.getKeyCode());
-                mc.fontRenderer.drawString(text("actions", key), x + 30, y + 18, 0xFFFFFF);
-            }
-        }
+        else mc.fontRenderer.drawString(label, x + 30, y + 12, 0xFFFF55);
         drawCross(cursor && overCross(mx, my));
     }
 
@@ -314,7 +323,7 @@ final class CaptureToast extends Gui {
         int mx = mouseX - x, my = mouseY - y;
         if (label == null || mx < 0 || mx >= WIDTH || my < 0 || my >= 32) return false;
         if (overCross(mx, my)) {
-            // GuiChat can deliver the same press already handled between cube faces.
+            // The setup screen can deliver the same press already handled between cube faces.
             if (polledClick) {
                 polledClick = false;
                 return true;
@@ -322,11 +331,6 @@ final class CaptureToast extends Gui {
             playClick();
             if (busy) capture.cancel();
             else clear();
-        } else if (saved != null && my >= 15 && my < 30 && mx >= 26 && mx < CROSS_LEFT - 2) {
-            String name = saved;
-            mc.displayGuiScreen(null);
-            if (mx < 94) capture.preview(name);
-            else capture.use(name);
         }
         return true;
     }
