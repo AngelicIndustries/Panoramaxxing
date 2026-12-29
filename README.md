@@ -108,8 +108,8 @@ Click the three lines in the upper left of a tile to open its menu.
   Keep the suggested name (`Forest (copy)`, `Forest (copy 2)`, etc.) or edit it before confirming.
 - **Export** opens the export screen directly. **Back** returns to the gallery.
 - **Delete** asks for confirmation. Remove the star from a favourite to enable deletion.
-  Deleting the active panorama restores the default
-  menu. Deleting a panorama also clears its dimension assignments. Source packs stay intact.
+  The confirmation lists affected dimensions. Deleting a local panorama clears those
+  assignments and restores the default menu if the shot was active. Source packs stay intact.
 
 With a compatible **Scrolling Extras** build enabled, the gallery uses its wheel step
 multiplier, duration and easing. Dragging the scrollbar still follows the pointer directly.
@@ -155,9 +155,14 @@ so the editor shows yaw 0. Camera bobbing and world identifiers stay out of the
 local copy. If `view.json` is missing or unreadable, choose a PNG to import
 with the default camera. The `face_*.png` set always uses the default camera.
 
-Resource packs store their faces at `assets/minecraft/textures/gui/title/background/panorama_0.png` through
+Vanilla title packs store their faces at `assets/minecraft/textures/gui/title/background/panorama_0.png` through
 `panorama_5.png`. Panoramaxxing also imports its optional camera, motion, effects and
 vignette from the same pack. Stars and the startup preference stay local.
+
+**Import from Resourcepack** also lists each complete scene referenced by
+`assets/panoramaxxing/dimensions.json` once per pack, even when several destinations
+use it. Both folders and ZIPs work without enabling the pack. The local copy keeps
+the scene's own settings and vignette. Importing a scene leaves its assignments alone.
 
 [Panorandom](https://github.com/Nettakrim/Panorandom#resourcepacks) named sets and nested folders
 appear as separate scenes. For [Vistas](https://github.com/TerraformersMC/Vistas/wiki/Documentation),
@@ -208,9 +213,10 @@ Custom Main Menu layouts have no panorama to preview, so Menu UI stays off.
 ## Export a resource pack
 
 Open **Review Panorama** with `/panorama preview` and click **Export**. Enter a pack name and
-description, then click **Export ZIP**. **Open Folder** shows
-the result in `resourcepacks/`. Repeated names get a numbered suffix. Export keeps the local
-selection and saved view intact.
+description, then click **Export ZIP**. Choose the file name and location in the system
+Save dialog. **Open Folder** shows the result. To install the ZIP, copy it to
+`resourcepacks/` and enable it in Resource Packs. Repeated names get a numbered suffix.
+Cancelling the dialog returns to the draft without writing anything.
 
 Every ZIP is a universal Java Edition pack with a 128x128 icon and the original six PNGs
 at the vanilla title screen paths. It uses format 1 and declares support through Java 26.4.1.
@@ -237,8 +243,8 @@ TX Loader's layout. Export leaves your installed menu and resource packs untouch
 1. Enter a **Namespace** for the modpack and a **Scene ID** for this panorama.
    For example, use `modpack` and `moss_view`. Keep **Include Panoramaxxing settings**
    checked to include the draft camera, motion, effects and any saved vignette.
-2. Click **Create Folder**, then **Open Folder**. The output is under
-   `panorama-exports/modpack-moss_view/`. Repeated exports get numbered folders.
+2. Click **Create Folder** and choose a parent directory. **Open Folder** opens
+   the new `modpack-moss_view/` subfolder. Repeated exports get numbered folders.
 3. Merge the exported `config` folder into the modpack root. TX Loader finds the
    six original PNGs under `config/txloader/load/modpack/textures/gui/panoramas/moss_view/`.
 4. Click **Copy JSON**. In `config/CustomMainMenu/mainmenu.json`, replace the
@@ -259,7 +265,9 @@ Open the yellow **CMM** tile in the gallery. The original capture can be gone.
 An active panorama resource pack still takes priority. **Save** alone keeps the current
 selection. **Duplicate** creates an independent local copy. The CMM tile has no favourite star.
 
-**Delete** asks for confirmation before restoring the vanilla image path in
+If the installed menu shares files with dimension panoramas, **Delete** lists the
+destinations that use them. Remove those references before deleting the scene.
+Otherwise **Delete** asks for confirmation before restoring the vanilla image path in
 `config/CustomMainMenu/mainmenu.json` and removing the six installed faces,
 `panorama.json` and `vignette.png`. Other files in the folder stay in place.
 Save and Delete affect the running instance. If you keep the pack sources elsewhere,
@@ -318,11 +326,83 @@ ClearMyBackground and FluxLoading can reuse the scene without drawing the menu c
 World thumbnails stay unchanged. If the menu panorama or OpenGL 3.0 framebuffers are unavailable,
 FluxLoading keeps its usual background.
 
-**Dimension panoramas** works independently of the saved-world switch. In the gallery's
-gear menu, add one `dimension ID=capture folder` per line. For example, `-1=Nether` shows
-`panoramas/Nether/` when entering the Nether. FluxLoading uses the shot's saved camera and
-effects during the transition. The title selection stays unchanged. An unmapped destination
-or missing capture keeps its usual loading screen. The list starts empty.
+### Dimension panoramas
+
+Open **Panorama Gallery > Dimensions** and click a destination. Check one
+local shot for a fixed view or several for a random choice on each trip. Choose
+**Use Default** to restore the pack's views or the normal loading screen.
+
+**Done** updates that row. **Save** applies all rows. **Cancel** in the picker
+discards one row's changes. **Cancel** in the list discards the whole draft.
+To edit a pack scene, import a local copy first.
+
+The list includes registered mod dimensions and IDs found in saved choices or
+dimension maps. Scroll with the mouse wheel, arrow keys or the scrollbar that
+appears when the list overflows.
+
+While an enabled resource pack provides dimension panoramas, the list stays
+read-only. You can scroll and use **Cancel**. Disable those packs in **Resource
+Packs** to edit again. Each pack overrides only the destinations it defines.
+Your saved choices stay intact. Title-only packs and maps installed under
+`config/panoramaxxing/dimensions/` leave the editor unlocked.
+
+The gallery and Forge config share the same settings. Under **Dimension panoramas**,
+each line has the form `ID=capture folder`. For example, `-1=Nether` uses the local
+`panoramas/Nether/` when entering the Nether. Repeat the ID on separate lines for a
+random choice. FluxLoading handles transitions independently of the saved-world switch
+and title panorama.
+
+#### Export a set of dimension panoramas
+
+1. In **Dimensions**, assign local panoramas to the destinations you want to include.
+   Press **Done** after editing each row. You can leave the draft unsaved.
+2. Click **Export** and review the list. Inherited defaults are excluded. A panorama
+   assigned to several destinations is stored once. Replace or clear missing shots first.
+3. Set the pack name and namespace. Use a namespace unique to your pack, such as
+   `adventura_arcana`. Leave **Include Panoramaxxing settings** checked to keep the
+   saved camera, motion, effects and vignette.
+4. Choose **Resource Pack > Export ZIP** and select a ZIP destination, or choose
+   **Modpack Assets > Create Folder** and select the parent for a new folder named
+   after the pack. Install the ZIP as a resource pack or merge the exported
+   `config` into your pack.
+   Repeated exports get numbered names. Neither option changes the title panorama.
+
+**Back** returns to the draft. Click **Cancel** there to keep your original personal
+assignments, or **Save** to play with the same choices.
+
+#### Dimension pack layout
+
+Use the same JSON in either layout. Here the Nether alternates between two scenes.
+The Overworld always shows the valley.
+
+```json
+{
+  "version": 1,
+  "dimensions": {
+    "-1": ["example:lava", "example:basalt"],
+    "0": ["example:valley"]
+  }
+}
+```
+
+| Layout | Map | Folder for `example:lava` |
+| --- | --- | --- |
+| Modpack | `config/panoramaxxing/dimensions/example.json` | `config/txloader/load/example/textures/gui/panoramas/lava/` |
+| Resource pack | `assets/panoramaxxing/dimensions.json` | `assets/example/textures/gui/panoramas/lava/` |
+
+To assemble a pack by hand, reuse the same Modpack Assets scene folders. Each contains `panorama_0.png`
+through `panorama_5.png` and optionally `panorama.json` and `vignette.png`. The same scene
+can appear in several lists. For the modpack layout copy the exported `config` folder
+into the instance and add the map. Dimension playback reads these files directly,
+even without TX Loader or Custom Main Menu. For a ZIP place `pack.mcmeta` beside
+`assets/`. Leave out the vanilla title faces to keep the player's menu unchanged.
+
+On arrival Panoramaxxing tries enabled resource packs in priority order, then
+the personal assignment, then installed maps in filename order. Each map supplies its
+own list. The game chooses randomly from that list and avoids repeating the last scene
+for that destination when possible. If a scene fails to load it tries the remaining
+choices, then the next source. With no usable scene, normal loading continues.
+Reload resources with F3+T after editing installed maps.
 
 ## Dependencies
 

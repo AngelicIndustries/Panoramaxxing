@@ -55,42 +55,60 @@ final class PackWriter {
         return base;
     }
 
-    static Path write(File capture, Path folder, String name, String description, JsonObject settings, int iconFace)
+    static Path write(File capture, Path target, String description, JsonObject settings, int iconFace)
         throws IOException {
-        Files.createDirectories(folder);
-        Path temp = Files.createTempFile(folder, "panorama-", ".tmp");
+        return writeZip(target, description, MenuPanorama.face(capture, iconFace), zip -> {
+            for (int i = 0; i < 6; i++) {
+                zip.putNextEntry(new ZipEntry("assets/minecraft/" + PanoramaPack.FACE + i + ".png"));
+                Files.copy(
+                    MenuPanorama.face(capture, i)
+                        .toPath(),
+                    zip);
+            }
+            if (settings != null) {
+                json(zip, "assets/panoramaxxing/panorama.json", settings);
+                Path mask = new File(capture, CaptureVignette.FILE).toPath();
+                if (Files.isRegularFile(mask)) {
+                    zip.putNextEntry(new ZipEntry("assets/panoramaxxing/" + CaptureVignette.FILE));
+                    Files.copy(mask, zip);
+                }
+            }
+        });
+    }
+
+    interface Contents {
+
+        void write(ZipOutputStream zip) throws IOException;
+    }
+
+    static Path writeZip(Path target, String description, File cover, Contents contents) throws IOException {
+        Path temp = Files.createTempFile(target.getParent(), "panorama-", ".tmp");
         try {
             try (ZipOutputStream zip = new ZipOutputStream(new BufferedOutputStream(Files.newOutputStream(temp)))) {
                 zip.setLevel(0);
                 json(zip, "pack.mcmeta", metadata(description));
                 zip.putNextEntry(new ZipEntry("pack.png"));
-                icon(MenuPanorama.face(capture, iconFace), zip);
-                for (int i = 0; i < 6; i++) {
-                    zip.putNextEntry(new ZipEntry("assets/minecraft/" + PanoramaPack.FACE + i + ".png"));
-                    Files.copy(
-                        MenuPanorama.face(capture, i)
-                            .toPath(),
-                        zip);
-                }
-                if (settings != null) {
-                    json(zip, "assets/panoramaxxing/panorama.json", settings);
-                    Path mask = new File(capture, CaptureVignette.FILE).toPath();
-                    if (Files.isRegularFile(mask)) {
-                        zip.putNextEntry(new ZipEntry("assets/panoramaxxing/" + CaptureVignette.FILE));
-                        Files.copy(mask, zip);
-                    }
-                }
+                icon(cover, zip);
+                contents.write(zip);
             }
-            for (int i = 1;; i++) {
-                Path target = folder.resolve(name + (i == 1 ? "" : " (" + i + ")") + ".zip");
-                try {
-                    return Files.move(temp, target);
-                } catch (FileAlreadyExistsException ignored) {
-                    // Keep previous exports.
-                }
-            }
+            String name = target.getFileName()
+                .toString();
+            int suffix = name.length() - ".zip".length();
+            return publish(temp, name.substring(0, suffix), name.substring(suffix));
         } finally {
             Files.deleteIfExists(temp);
+        }
+    }
+
+    static Path publish(Path temp, String name, String extension) throws IOException {
+        Path folder = temp.getParent();
+        for (int i = 1;; i++) {
+            Path target = folder.resolve(name + (i == 1 ? "" : " (" + i + ")") + extension);
+            try {
+                return Files.move(temp, target);
+            } catch (FileAlreadyExistsException ignored) {
+                // Keep previous exports.
+            }
         }
     }
 

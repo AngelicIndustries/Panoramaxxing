@@ -3,7 +3,6 @@ package industries.angelic.panoramaxxing.client;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
@@ -18,7 +17,6 @@ import com.google.gson.JsonObject;
 /** A TX Loader folder and a Custom Main Menu fragment, never installed by the exporter. */
 final class ModpackAssets {
 
-    static final String ROOT = "panorama-exports";
     static final String DIRECTORY = "textures/gui/panoramas/";
     static final String TEMPLATE = "/panorama_%c.png";
     private static final Gson JSON = new GsonBuilder().setPrettyPrinting()
@@ -82,14 +80,7 @@ final class ModpackAssets {
             Files.write(
                 stage.resolve("custommainmenu.json"),
                 ("{\n  " + fragment.replace("\n", "\n  ") + "\n}\n").getBytes(StandardCharsets.UTF_8));
-            for (int i = 1;; i++) {
-                Path target = root.resolve(namespace + "-" + scene + (i == 1 ? "" : " (" + i + ")"));
-                try {
-                    return Files.move(stage, target);
-                } catch (FileAlreadyExistsException ignored) {
-                    // Keep earlier exports, with stable resource paths inside each copy.
-                }
-            }
+            return PackWriter.publish(stage, namespace + "-" + scene, "");
         } catch (IOException | RuntimeException error) {
             FileUtils.deleteDirectory(stage.toFile());
             throw error;

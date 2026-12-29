@@ -112,6 +112,8 @@ final class CmmScene {
     }
 
     boolean delete() {
+        if (!DimensionScenes.using(this)
+            .isEmpty()) return false;
         try {
             String json = checkedConfig();
             // Preserve whitespace, comments and every unrelated menu setting. Refuse ambiguous references.

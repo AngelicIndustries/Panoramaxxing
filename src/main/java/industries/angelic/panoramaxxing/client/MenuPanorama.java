@@ -191,7 +191,18 @@ public final class MenuPanorama {
         return readDirectory(CmmScene.KEY, source.directory.toFile(), source);
     }
 
-    private boolean readDirectory(String name, File directory, CmmScene source) {
+    private interface FaceReader {
+
+        BufferedImage read(int index, int limit, int[] size) throws IOException;
+    }
+
+    boolean readDestination(DimensionScenes.Scene destination) {
+        if (!uploadFaces(destination.name, destination::face)) return false;
+        register(destination.name, faceSize, destination.vignette(), destination.settings());
+        return true;
+    }
+
+    private boolean uploadFaces(String name, FaceReader reader) {
         // An 8192px cube would retain over a gigabyte of decoded pixels on the heap.
         // Upload one face at a time, keeping the previous cube intact until all six succeed.
         FaceTexture[] pending = new FaceTexture[6];
@@ -200,7 +211,7 @@ public final class MenuPanorama {
         try {
             if (limit <= 0) throw new IOException("No texture storage available");
             for (int i = 0; i < pending.length; i++) {
-                BufferedImage image = ImportImages.readFile(face(directory, i).toPath(), limit, size);
+                BufferedImage image = reader.read(i, limit, size);
                 pending[i] = new FaceTexture();
                 pending[i].upload(image);
             }
@@ -216,6 +227,13 @@ public final class MenuPanorama {
             textures[i].deleteGlTexture();
             textures[i] = pending[i];
         }
+        faceSize = size[0];
+        return true;
+    }
+
+    private boolean readDirectory(String name, File directory, CmmScene source) {
+        if (!uploadFaces(name, (i, limit, size) -> ImportImages.readFile(face(directory, i).toPath(), limit, size)))
+            return false;
         BufferedImage overlay = null;
         File mask = new File(directory, CaptureVignette.FILE);
         if (mask.isFile()) {
@@ -232,7 +250,7 @@ public final class MenuPanorama {
         }
         register(
             name,
-            size[0],
+            faceSize,
             overlay,
             source == null ? PanoramaSettings.read(directory) : source.pack.settings.copy());
         scene = source;

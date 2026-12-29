@@ -3,8 +3,12 @@ package industries.angelic.panoramaxxing.client;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 
 import net.minecraftforge.common.config.ConfigCategory;
 import net.minecraftforge.common.config.Configuration;
@@ -30,7 +34,7 @@ public final class PanoramaConfig {
     static PanoramaBlur blur = PanoramaBlur.DEFAULT;
     public static boolean titleGradient = true;
     public static boolean fluxLoadingPanorama;
-    private static final Map<Integer, String> dimensions = new HashMap<>();
+    private static final Map<Integer, List<String>> dimensions = new HashMap<>();
 
     public static boolean hideSelfInFreecam = true;
     static double rotationSpeed = DEFAULT_SPEED;
@@ -239,7 +243,47 @@ public final class PanoramaConfig {
     }
 
     public static String dimensionPanorama(int dimension) {
-        return dimensions.get(dimension);
+        List<String> choices = dimensionChoices(dimension);
+        return choices.isEmpty() ? null : choices.get(0);
+    }
+
+    static List<String> dimensionChoices(int id) {
+        return dimensions.getOrDefault(id, Collections.emptyList());
+    }
+
+    static Map<Integer, List<String>> dimensionDraft() {
+        Map<Integer, List<String>> draft = new HashMap<>();
+        dimensions.forEach((id, choices) -> draft.put(id, new ArrayList<>(choices)));
+        return draft;
+    }
+
+    static void saveDimensions(Map<Integer, List<String>> draft) {
+        Set<Integer> changed = new TreeSet<>(dimensions.keySet());
+        changed.addAll(draft.keySet());
+        changed.removeIf(id -> dimensionChoices(id).equals(draft.getOrDefault(id, Collections.emptyList())));
+        if (changed.isEmpty()) return;
+
+        Property property = config.getCategory(CATEGORY)
+            .get("dimensionPanoramas");
+        List<String> lines = new ArrayList<>();
+        // Preserve comments, unknown IDs and hand-edited lines for every untouched destination.
+        for (String line : property.getStringList()) {
+            Integer id = mappingId(line);
+            if (id == null || !changed.contains(id)) lines.add(line);
+        }
+        for (int id : changed) {
+            for (String name : draft.getOrDefault(id, Collections.emptyList())) lines.add(id + "=" + name);
+        }
+        property.setValues(lines.toArray(new String[0]));
+        readDimensions();
+        config.save();
+    }
+
+    static List<Integer> dimensionsUsing(String name) {
+        List<Integer> ids = new ArrayList<>();
+        dimensions.forEach((id, assigned) -> { if (assigned.contains(name)) ids.add(id); });
+        ids.sort(null);
+        return ids;
     }
 
     static void forget(String name) {
@@ -265,23 +309,30 @@ public final class PanoramaConfig {
             CATEGORY,
             "dimensionPanoramas",
             new String[0],
-            "FluxLoading on dimension changes only. One destination ID=capture folder per line, e.g. -1=Nether. Leave empty to disable.")
+            "FluxLoading on dimension changes only. One destination ID=capture folder per line, e.g. -1=Nether. Repeat an ID for random selection. Leave empty to use pack defaults.")
             .setLanguageKey(PREFIX + "dimensionPanoramas")
             .getStringList();
         dimensions.clear();
         for (String mapping : mappings) {
-            int split = mapping.indexOf('=');
-            if (split < 1) continue;
-            String name = mapping.substring(split + 1)
+            Integer id = mappingId(mapping);
+            if (id == null) continue;
+            String name = mapping.substring(mapping.indexOf('=') + 1)
                 .trim();
             if (!PanoramaFiles.validName(name)) continue;
-            try {
-                String id = mapping.substring(0, split)
-                    .trim();
-                dimensions.put(Integer.parseInt(id), name);
-            } catch (NumberFormatException ignored) {
-                // A malformed ID must not affect other destinations.
-            }
+            List<String> choices = dimensions.computeIfAbsent(id, unused -> new ArrayList<>());
+            if (!choices.contains(name)) choices.add(name);
+        }
+    }
+
+    private static Integer mappingId(String mapping) {
+        int split = mapping.indexOf('=');
+        if (split < 1) return null;
+        try {
+            return Integer.valueOf(
+                mapping.substring(0, split)
+                    .trim());
+        } catch (NumberFormatException ignored) {
+            return null;
         }
     }
 

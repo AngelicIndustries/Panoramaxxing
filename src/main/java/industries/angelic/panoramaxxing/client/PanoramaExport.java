@@ -36,10 +36,9 @@ final class PanoramaExport extends GuiScreen {
     private GuiCheckBox settings;
     private GuiButton export;
     private boolean returning;
-    private boolean writing;
     private boolean failed;
-    private volatile Path saved;
-    private volatile boolean finished;
+    private Path saved;
+    private ExportTask task;
 
     PanoramaExport(PanoramaPreview review, String capture) {
         this(review, capture, null);
@@ -110,7 +109,7 @@ final class PanoramaExport extends GuiScreen {
         buttonList.clear();
         review.playButton.yPosition = height - 26;
         buttonList.add(review.playButton);
-        if (writing) return;
+        if (task != null) return;
         int x = width / 2 - 60;
         int y = height - 26;
         if (saved == null) {
@@ -140,11 +139,6 @@ final class PanoramaExport extends GuiScreen {
         String id = scene.getText();
         String base = PackWriter.fileName(name.getText());
         File source = cmm == null ? new File(MenuPanorama.root(), capture) : cmm.directory.toFile();
-        Path folder = assets ? mc.mcDataDir.toPath()
-            .resolve(ModpackAssets.ROOT)
-            : mc.getResourcePackRepository()
-                .getDirResourcepacks()
-                .toPath();
         String packDescription = description.getText();
         PanoramaFrame view = review.settings.frame;
         JsonObject extra = settings.isChecked() ? PanoramaPack.settings(review.settings) : null;
@@ -152,37 +146,27 @@ final class PanoramaExport extends GuiScreen {
         if (view != null && Math.abs(view.pitch) > 45) face = view.pitch < 0 ? 4 : 5;
         final int icon = face;
         snippet = assets ? ModpackAssets.snippet(domain, id) : null;
-        writing = true;
-        finished = false;
+        task = new ExportTask(
+            assets,
+            assets ? domain + "-" + id : base,
+            destination -> assets ? ModpackAssets.write(source, destination, domain, id, extra)
+                : PackWriter.write(source, destination, packDescription, extra, icon));
         controls();
-        Thread worker = new Thread(() -> {
-            try {
-                saved = snippet != null ? ModpackAssets.write(source, folder, domain, id, extra)
-                    : PackWriter.write(source, folder, base, packDescription, extra, icon);
-            } catch (IOException | RuntimeException e) {
-                LogManager.getLogger("Panoramaxxing")
-                    .error("Cannot export panorama {}", capture, e);
-            } finally {
-                finished = true;
-            }
-        }, "Panoramaxxing export");
-        worker.setDaemon(true);
-        worker.start();
     }
 
-    private void openFolder() {
+    static boolean openFolder(Path folder) {
         Util.EnumOS os = Util.getOSType();
         String command = os == Util.EnumOS.WINDOWS ? "explorer.exe" : os == Util.EnumOS.OSX ? "open" : "xdg-open";
         try {
             new ProcessBuilder(
                 command,
-                (assets ? saved : saved.getParent()).toAbsolutePath()
+                folder.toAbsolutePath()
                     .toString()).start();
-            failed = false;
+            return true;
         } catch (IOException | SecurityException e) {
-            failed = true;
             LogManager.getLogger("Panoramaxxing")
                 .warn("Cannot open export folder", e);
+            return false;
         }
     }
 
@@ -193,9 +177,10 @@ final class PanoramaExport extends GuiScreen {
 
     @Override
     public void updateScreen() {
-        if (writing && finished) {
-            writing = false;
-            failed = saved == null;
+        if (task != null && task.finished) {
+            saved = task.saved;
+            failed = task.failed;
+            task = null;
             controls();
         }
         first().updateCursorCounter();
@@ -232,7 +217,7 @@ final class PanoramaExport extends GuiScreen {
                 write();
                 break;
             case OPEN:
-                openFolder();
+                failed = !openFolder(assets ? saved : saved.getParent());
                 break;
             case BACK:
                 back();
@@ -242,7 +227,7 @@ final class PanoramaExport extends GuiScreen {
 
     @Override
     protected void keyTyped(char character, int key) {
-        if (writing) return;
+        if (task != null) return;
         if (key == Keyboard.KEY_ESCAPE) back();
         else if (saved == null) {
             if (key == Keyboard.KEY_TAB) {
@@ -258,7 +243,7 @@ final class PanoramaExport extends GuiScreen {
 
     @Override
     protected void mouseClicked(int x, int y, int button) {
-        if (!writing && saved == null && !review.playButton.contains(x, y)) {
+        if (task == null && saved == null && !review.playButton.contains(x, y)) {
             first().mouseClicked(x, y, button);
             second().mouseClicked(x, y, button);
         }
@@ -287,8 +272,8 @@ final class PanoramaExport extends GuiScreen {
         drawRect(0, 0, width, height, 0x70000000);
         drawRect(x - 14, y - 10, mid + 136, y + 171, 0xCC101010);
         drawCenteredString(fontRendererObj, text("title"), mid, y + 1, 0xFFFFFF);
-        if (writing) {
-            drawCenteredString(fontRendererObj, text(assets ? "writingAssets" : "writing"), mid, y + 74, 0xFFFFFF);
+        if (task != null) {
+            drawCenteredString(fontRendererObj, task.status(assets), mid, y + 74, 0xFFFFFF);
         } else if (saved != null) {
             drawCenteredString(fontRendererObj, text(assets ? "savedAssets" : "saved"), mid, y + 42, 0x55FF55);
             drawCenteredString(

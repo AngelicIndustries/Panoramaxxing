@@ -10,8 +10,8 @@ public final class DimensionPanorama {
 
     private DimensionPanorama() {}
 
-    public static void begin(Minecraft mc, String name) {
-        if (!LoadingPanorama.supported(mc) || !MenuPanorama.dimension.read(name)) return;
+    public static void begin(Minecraft mc, int destination) {
+        if (!LoadingPanorama.supported(mc) || !DimensionScenes.load(destination)) return;
         Texture2D target = new Texture2D(mc.displayWidth, mc.displayHeight, null);
         if (!LoadingPanorama.startDimension(mc, target.getGlTextureID())) {
             target.dispose();

@@ -44,7 +44,7 @@ final class PackImporter implements AutoCloseable {
         if (zip != null) zip.close();
     }
 
-    private boolean has(String path) {
+    boolean has(String path) {
         if (zip == null) return Files.isRegularFile(source.resolve(path));
         return zip.getEntry(path) != null;
     }
@@ -96,14 +96,22 @@ final class PackImporter implements AutoCloseable {
             return "panorama_".equals(prefix);
         }
 
+        private String sidecar(String file) {
+            if (prefix == null || !prefix.contains("/" + ModpackAssets.DIRECTORY) || !prefix.endsWith("/panorama_"))
+                return null;
+            return prefix.substring(0, prefix.lastIndexOf('/') + 1) + file;
+        }
+
         private String mask() {
-            return local() ? CaptureVignette.FILE : FACES.equals(prefix) ? MASK : null;
+            return local() ? CaptureVignette.FILE : FACES.equals(prefix) ? MASK : sidecar(CaptureVignette.FILE);
         }
 
         private PanoramaSettings settings(PackImporter pack) throws IOException {
             if (duplicateSettings != null) return duplicateSettings;
             if (local()) return PanoramaSettings.read(file);
-            if (FACES.equals(prefix)) return pack.settings();
+            if (FACES.equals(prefix)) return pack.settings(SETTINGS);
+            String metadata = sidecar("panorama.json");
+            if (metadata != null) return pack.settings(metadata);
             PanoramaSettings settings = new PanoramaSettings();
             settings.frame = opening;
             return settings;
@@ -289,9 +297,9 @@ final class PackImporter implements AutoCloseable {
         }
     }
 
-    private PanoramaSettings settings() throws IOException {
-        if (!has(SETTINGS)) return new PanoramaSettings();
-        try (InputStream in = open(SETTINGS)) {
+    private PanoramaSettings settings(String metadata) throws IOException {
+        if (!has(metadata)) return new PanoramaSettings();
+        try (InputStream in = open(metadata)) {
             return PanoramaPack.read(in).settings;
         } catch (RuntimeException invalid) {
             // Match the menu when a pack has usable faces but invalid optional settings.

@@ -10,7 +10,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import cpw.mods.fml.common.Loader;
 import industries.angelic.panoramaxxing.client.DimensionPanorama;
-import industries.angelic.panoramaxxing.client.PanoramaConfig;
 
 @Mixin(Minecraft.class)
 public abstract class MixinDimensionTransfer {
@@ -25,7 +24,6 @@ public abstract class MixinDimensionTransfer {
         Minecraft mc = Minecraft.getMinecraft();
         if (next == null || mc.theWorld == null || next.provider.dimensionId == mc.theWorld.provider.dimensionId)
             return;
-        String name = PanoramaConfig.dimensionPanorama(next.provider.dimensionId);
-        if (name != null && Loader.isModLoaded("fluxloading")) DimensionPanorama.begin(mc, name);
+        if (Loader.isModLoaded("fluxloading")) DimensionPanorama.begin(mc, next.provider.dimensionId);
     }
 }

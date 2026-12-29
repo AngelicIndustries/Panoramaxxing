@@ -49,7 +49,7 @@ public final class PanoramaPack {
         return loaded.source != null;
     }
 
-    private static File enabledFile(IResourcePack pack) {
+    static File enabledFile(IResourcePack pack) {
         // Only user-selected packs lock the gallery. Minecraft, mods and server packs can also supply textures.
         ResourcePackRepository repository = Minecraft.getMinecraft()
             .getResourcePackRepository();
@@ -242,6 +242,7 @@ public final class PanoramaPack {
         resources = new ArrayList<>(packs);
         invalidateMenu();
         loaded = resolve(FACES, SETTINGS, MASK, true);
+        DimensionScenes.reload(resources);
     }
 
     private static PanoramaPack resolve(ResourceLocation[] faces, ResourceLocation metadata, ResourceLocation vignette,
