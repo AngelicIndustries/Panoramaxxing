@@ -7,8 +7,13 @@ import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraftforge.common.config.ConfigElement;
 
+import org.apache.logging.log4j.LogManager;
+
+import cpw.mods.fml.client.FMLClientHandler;
 import cpw.mods.fml.client.IModGuiFactory;
 import cpw.mods.fml.client.config.GuiConfig;
+import cpw.mods.fml.common.Loader;
+import cpw.mods.fml.common.ModContainer;
 import industries.angelic.panoramaxxing.Panoramaxxing;
 
 public final class ConfigGuiFactory implements IModGuiFactory {
@@ -29,6 +34,27 @@ public final class ConfigGuiFactory implements IModGuiFactory {
     @Override
     public RuntimeOptionGuiHandler getHandlerFor(RuntimeOptionCategoryElement element) {
         return null;
+    }
+
+    // Carbon replaces the registered factory when Forge config overrides are enabled.
+    static GuiScreen forGallery(GuiScreen parent) {
+        try {
+            ModContainer mod = Loader.instance()
+                .getIndexedModList()
+                .get(Panoramaxxing.MODID);
+            IModGuiFactory factory = mod == null ? null
+                : FMLClientHandler.instance()
+                    .getGuiFactoryFor(mod);
+            if (factory != null && !(factory instanceof ConfigGuiFactory)) {
+                Class<? extends GuiScreen> type = factory.mainConfigGuiClass();
+                if (type != null) return type.getConstructor(GuiScreen.class)
+                    .newInstance(parent);
+            }
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
+            LogManager.getLogger("Panoramaxxing")
+                .warn("Could not open the registered config screen", e);
+        }
+        return new Screen(parent);
     }
 
     public static final class Screen extends GuiConfig {

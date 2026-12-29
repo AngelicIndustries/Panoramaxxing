@@ -102,7 +102,7 @@ public final class PanoramaGallery extends GuiScreen {
                 mc.displayGuiScreen(parent);
                 break;
             case CONFIG:
-                mc.displayGuiScreen(new ConfigGuiFactory.Screen(this));
+                mc.displayGuiScreen(ConfigGuiFactory.forGallery(this));
                 break;
             case SORT:
                 sortByName = !sortByName;

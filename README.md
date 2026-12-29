@@ -77,7 +77,8 @@ character in detached captures. In multiplayer, Freecam also requires a server t
 Click the painting to the left of **Language** on the main menu, or run `/panorama gallery`
 in a world. Use **Sort** to switch between newest first and alphabetical folder names.
 Dates come from `panorama_0.png` so editing a shot keeps its place. The gear opens
-Panoramaxxing's Forge config. Turn off **Main menu button** to hide the painting.
+the same settings as **Mods > Panoramaxxing > Config**. If Carbon Config overrides the
+Forge screen, the gear opens Carbon too. Turn off **Main menu button** to hide the painting.
 
 Each thumbnail shows the saved opening view or a crop of the front face. The active local capture has a
 green border. The mouse wheel scrolls smoothly by half a row per notch. Drag the scrollbar
