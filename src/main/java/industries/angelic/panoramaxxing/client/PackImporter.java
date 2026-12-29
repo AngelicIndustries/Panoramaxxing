@@ -69,6 +69,7 @@ final class PackImporter implements AutoCloseable {
         private final String scene;
         private final String[] looseFaces;
         private final PanoramaFrame opening;
+        private PanoramaSettings duplicateSettings;
         final BufferedImage icon;
         final int size;
 
@@ -100,6 +101,7 @@ final class PackImporter implements AutoCloseable {
         }
 
         private PanoramaSettings settings(PackImporter pack) throws IOException {
+            if (duplicateSettings != null) return duplicateSettings;
             if (local()) return PanoramaSettings.read(file);
             if (FACES.equals(prefix)) return pack.settings();
             PanoramaSettings settings = new PanoramaSettings();
@@ -176,11 +178,13 @@ final class PackImporter implements AutoCloseable {
         }
     }
 
-    static List<Entry> local(File directory) throws IOException {
+    static List<Entry> local(File directory, PanoramaSettings settings) throws IOException {
         try (PackImporter pack = new PackImporter(directory)) {
             int[] size = new int[1];
             pack.sample("panorama_0.png", 0, size);
-            return Collections.singletonList(new Entry(directory, "panorama_", null, null, null, size[0], null));
+            Entry entry = new Entry(directory, "panorama_", null, null, null, size[0], null);
+            entry.duplicateSettings = settings;
+            return Collections.singletonList(entry);
         }
     }
 

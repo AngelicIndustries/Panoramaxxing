@@ -5,6 +5,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import net.minecraft.client.Minecraft;
@@ -31,8 +33,12 @@ public final class PanoramaPack {
     static final PanoramaPack EMPTY = new PanoramaPack();
     static PanoramaPack loaded = EMPTY;
 
-    final PanoramaSettings settings = new PanoramaSettings();
-    private boolean mask;
+    PanoramaSettings settings = new PanoramaSettings();
+    CmmScene scene;
+    private ResourceLocation mask;
+    private static List<IResourcePack> resources = Collections.emptyList();
+    private static String menuPath;
+    private static PanoramaPack menuScene = EMPTY;
     File source;
     static final ResourceLocation[] FACES = new ResourceLocation[6];
     static {
@@ -191,38 +197,85 @@ public final class PanoramaPack {
         return null;
     }
 
+    // CMM loads its menu after resource reload. Resolve the scene once when that menu first draws.
+    static PanoramaPack forMenu(String images) {
+        if (images == null) return EMPTY;
+        if (images.equals(FACE + "%c.png") || images.equals("minecraft:" + FACE + "%c.png")) return loaded;
+        if (images.equals(menuPath)) return menuScene;
+        menuPath = images;
+        menuScene = EMPTY;
+        int split = images.indexOf(':');
+        if (split < 1
+            || images.length() <= split + 1 + ModpackAssets.DIRECTORY.length() + ModpackAssets.TEMPLATE.length()
+            || !images.startsWith(ModpackAssets.DIRECTORY, split + 1)
+            || !images.endsWith(ModpackAssets.TEMPLATE)) return EMPTY;
+        String namespace = images.substring(0, split);
+        String scene = images
+            .substring(split + 1 + ModpackAssets.DIRECTORY.length(), images.length() - ModpackAssets.TEMPLATE.length());
+        if (!ModpackAssets.valid(namespace) || !ModpackAssets.valid(scene)) return EMPTY;
+        String directory = namespace + ":" + ModpackAssets.DIRECTORY + scene + "/";
+        ResourceLocation[] faces = new ResourceLocation[6];
+        for (int i = 0; i < faces.length; i++) faces[i] = new ResourceLocation(directory + "panorama_" + i + ".png");
+        menuScene = resolve(
+            faces,
+            new ResourceLocation(directory + "panorama.json"),
+            new ResourceLocation(directory + CaptureVignette.FILE),
+            false);
+        if (menuScene != EMPTY) {
+            IResourcePack provider = owner(resources, faces[0]);
+            String type = provider.getPackName();
+            if ("TX Loader Resources".equals(type) || "TX Loader Forced Resources".equals(type)) {
+                String loader = "TX Loader Resources".equals(type) ? "load" : "forceload";
+                menuScene.scene = CmmScene.locate(namespace, scene, loader, menuScene);
+            }
+        }
+        return menuScene;
+    }
+
+    static void invalidateMenu() {
+        menuPath = null;
+        menuScene = EMPTY;
+    }
+
     public static void reload(List<IResourcePack> packs) {
         PanoramaBlur.reload();
-        loaded = EMPTY;
+        resources = new ArrayList<>(packs);
+        invalidateMenu();
+        loaded = resolve(FACES, SETTINGS, MASK, true);
+    }
+
+    private static PanoramaPack resolve(ResourceLocation[] faces, ResourceLocation metadata, ResourceLocation vignette,
+        boolean vanilla) {
         try {
-            IResourcePack pack = owner(packs, FACES[0]);
-            if (pack == null) return;
-            for (int i = 1; i < FACES.length; i++) {
-                if (owner(packs, FACES[i]) != pack) return;
+            IResourcePack pack = owner(resources, faces[0]);
+            if (pack == null) return EMPTY;
+            for (int i = 1; i < faces.length; i++) {
+                if (owner(resources, faces[i]) != pack) return EMPTY;
             }
             PanoramaPack current = new PanoramaPack();
-            if (pack.resourceExists(SETTINGS)) {
-                try (InputStream input = pack.getInputStream(SETTINGS)) {
+            if (pack.resourceExists(metadata)) {
+                try (InputStream input = pack.getInputStream(metadata)) {
                     current = read(input);
-                    current.mask = owner(packs, MASK) == pack;
+                    if (owner(resources, vignette) == pack) current.mask = vignette;
                 } catch (IOException | RuntimeException invalid) {
                     LogManager.getLogger("Panoramaxxing")
-                        .warn("Ignoring invalid panorama settings", invalid);
+                        .warn("Ignoring invalid panorama settings {}", metadata, invalid);
                 }
             }
-            current.source = enabledFile(pack);
-            loaded = current;
+            if (vanilla) current.source = enabledFile(pack);
+            return current;
         } catch (RuntimeException e) {
             LogManager.getLogger("Panoramaxxing")
                 .warn("Ignoring invalid panorama pack settings", e);
+            return EMPTY;
         }
     }
 
     boolean bindMask() {
-        if (!mask) return false;
+        if (mask == null) return false;
         Minecraft.getMinecraft()
             .getTextureManager()
-            .bindTexture(MASK);
+            .bindTexture(mask);
         return true;
     }
 }

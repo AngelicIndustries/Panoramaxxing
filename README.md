@@ -85,7 +85,11 @@ green border. The mouse wheel scrolls smoothly by half a row per notch. Drag the
 to move directly to a position. Click a thumbnail to review it.
 **Back** or **Esc** from review returns to the same position in the gallery.
 
-An enabled panorama resource pack takes the first tile, marked **Active** with a lock.
+A Custom Main Menu scene installed from **Modpack Assets** appears first with a yellow
+**CMM** badge and name. A yellow border indicates the scene is active. Hover to see
+its namespace and scene ID. Click the tile to edit the installed scene directly.
+
+An enabled panorama resource pack appears ahead of local captures, marked **Active** with a lock.
 Click it for **Resourcepacks** to change the pack selection. Its menu offers only
 **Duplicate**, which opens Import with the visible scene selected. The pack tile is
 read-only and cannot be starred. Local captures remain editable and exportable.
@@ -102,7 +106,9 @@ Click the three lines in the upper left of a tile to open its menu.
 - **Set as Panorama** applies the saved view and keeps the gallery open.
 - **Duplicate** previews a separate copy with the same faces, vignette and settings.
   Keep the suggested name (`Forest (copy)`, `Forest (copy 2)`, etc.) or edit it before confirming.
-- **Delete** asks for confirmation. Deleting the active panorama restores the default
+- **Export** opens the export screen directly. **Back** returns to the gallery.
+- **Delete** asks for confirmation. Remove the star from a favourite to enable deletion.
+  Deleting the active panorama restores the default
   menu. Deleting a panorama also clears its dimension assignments. Source packs stay intact.
 
 With a compatible **Scrolling Extras** build enabled, the gallery uses its wheel step
@@ -206,7 +212,7 @@ description, then click **Export ZIP**. **Open Folder** shows
 the result in `resourcepacks/`. Repeated names get a numbered suffix. Export keeps the local
 selection and saved view intact.
 
-Every export is a universal Java Edition pack with a 128x128 icon and the original six PNGs
+Every ZIP is a universal Java Edition pack with a 128x128 icon and the original six PNGs
 at the vanilla title screen paths. It uses format 1 and declares support through Java 26.4.1.
 Java 1.9 through 1.20.1 may display a version warning.
 
@@ -221,6 +227,43 @@ visible vanilla faces takes priority over the local selection and startup shuffl
 Normal pack order applies. The pack can supply its own camera and effects but does
 not need a `panorama.json`. Missing settings use your configured defaults.
 Disabling the last panorama pack restores your saved local selection.
+
+## Set a modpack default with Custom Main Menu
+
+Use **Review Panorama > Export > Modpack Assets** to create a default background
+that players can replace with their own panoramas. The generated folder follows
+TX Loader's layout. Export leaves your installed menu and resource packs untouched.
+
+1. Enter a **Namespace** for the modpack and a **Scene ID** for this panorama.
+   For example, use `modpack` and `moss_view`. Keep **Include Panoramaxxing settings**
+   checked to include the draft camera, motion, effects and any saved vignette.
+2. Click **Create Folder**, then **Open Folder**. The output is under
+   `panorama-exports/modpack-moss_view/`. Repeated exports get numbered folders.
+3. Merge the exported `config` folder into the modpack root. TX Loader finds the
+   six original PNGs under `config/txloader/load/modpack/textures/gui/panoramas/moss_view/`.
+4. Click **Copy JSON**. In `config/CustomMainMenu/mainmenu.json`, replace the
+   `"panorama": { ... }` entry inside `"other"` with the copied text. The exported
+   `custommainmenu.json` also contains this entry inside an outer pair of braces.
+5. Restart the client. To check the default, select **Default** under **Menu panorama**
+   and disable any resource pack that replaces the vanilla panorama.
+
+Changing the Scene ID lets you ship multiple scenes. The menu loads the one
+referenced by its `images` path. Panoramaxxing reads settings beside that scene's
+images. Player selections and enabled panorama resource packs retain priority.
+
+### Edit an installed scene
+
+Open the yellow **CMM** tile in the gallery. The original capture can be gone.
+**Save** updates the installed scene's `panorama.json` and refreshes the preview.
+**Set as Panorama** clears the local selection so the installed scene appears again.
+An active panorama resource pack still takes priority. **Save** alone keeps the current
+selection. **Duplicate** creates an independent local copy. The CMM tile has no favourite star.
+
+**Delete** asks for confirmation before restoring the vanilla image path in
+`config/CustomMainMenu/mainmenu.json` and removing the six installed faces,
+`panorama.json` and `vignette.png`. Other files in the folder stay in place.
+Save and Delete affect the running instance. If you keep the pack sources elsewhere,
+sync the changes back before rebuilding the pack.
 
 ## Playback
 

@@ -30,5 +30,6 @@ dependencies {
     runtimeOnlyNonPublishable("com.clear.clearmybackground:clearmybackground:1.0.4-1.7.10:dev")
     devOnlyNonPublishable("Midnight145:FluxLoading-1.7.10:v0.0.10:dev")
     devOnlyNonPublishable(rfg.deobf("curse.maven:custom-main-menu-226406:2264779"))
+    runtimeOnlyNonPublishable("com.github.GTNewHorizons:TX-Loader:1.10.2:dev") { transitive = false }
     runtimeOnlyNonPublishable(rfg.deobf("curse.maven:catalogue-vintage-1465746:8384975"))
 }

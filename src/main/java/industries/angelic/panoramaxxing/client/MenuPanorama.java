@@ -41,6 +41,7 @@ public final class MenuPanorama {
     PanoramaSettings settings = new PanoramaSettings();
     int faceSize;
     private String loaded = DEFAULT;
+    CmmScene scene;
 
     private MenuPanorama(String slot) {
         for (int i = 0; i < 6; i++) {
@@ -49,7 +50,20 @@ public final class MenuPanorama {
         }
     }
 
+    static boolean applySaved(String name) {
+        // CMM draws its installed scene when there is no local override.
+        String selection = CmmScene.KEY.equals(name) ? DEFAULT : name;
+        if (PanoramaPack.locked() || !load(selection)) return false;
+        PanoramaConfig.select(selection);
+        return true;
+    }
+
     static void applyPreview() {
+        if (preview.scene != null) {
+            applySaved(CmmScene.KEY);
+            return;
+        }
+        if (PanoramaPack.locked()) return;
         MenuPanorama previous = selected;
         selected = preview;
         preview = previous;
@@ -62,13 +76,14 @@ public final class MenuPanorama {
 
     boolean saveSettings(PanoramaSettings value) {
         try {
-            value.write(new File(root(), loaded));
+            if (scene != null) scene.save(value);
+            else value.write(new File(root(), loaded));
             // Review stays open after Save. Later edits must not mutate the saved view.
             settings = value.copy();
             if (selected.loaded.equals(loaded)) selected.settings = settings.copy();
             if (dimension.loaded.equals(loaded)) dimension.settings = settings.copy();
             return true;
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException e) {
             LogManager.getLogger("Panoramaxxing")
                 .error("Cannot save frame for {}", loaded, e);
             return false;
@@ -136,7 +151,7 @@ public final class MenuPanorama {
     }
 
     static boolean delete(String name) {
-        if (!PanoramaFiles.validName(name)) return false;
+        if (!PanoramaFiles.validName(name) || Favourites.isStarred(name)) return false;
         try {
             PanoramaFiles.delete(
                 root().toPath()
@@ -165,10 +180,18 @@ public final class MenuPanorama {
             hasVignette = false;
             settings = new PanoramaSettings();
             loaded = DEFAULT;
+            scene = null;
             return true;
         }
         if (!PanoramaFiles.validName(name)) return false;
-        File directory = new File(root(), name);
+        return readDirectory(name, new File(root(), name), null);
+    }
+
+    boolean readScene(CmmScene source) {
+        return readDirectory(CmmScene.KEY, source.directory.toFile(), source);
+    }
+
+    private boolean readDirectory(String name, File directory, CmmScene source) {
         // An 8192px cube would retain over a gigabyte of decoded pixels on the heap.
         // Upload one face at a time, keeping the previous cube intact until all six succeed.
         FaceTexture[] pending = new FaceTexture[6];
@@ -207,7 +230,12 @@ public final class MenuPanorama {
                     .warn("Cannot read panorama vignette {}", mask, e);
             }
         }
-        register(name, size[0], overlay, PanoramaSettings.read(directory));
+        register(
+            name,
+            size[0],
+            overlay,
+            source == null ? PanoramaSettings.read(directory) : source.pack.settings.copy());
+        scene = source;
         return true;
     }
 
@@ -225,6 +253,7 @@ public final class MenuPanorama {
         faceSize = size;
         settings = view;
         loaded = name;
+        scene = null;
     }
 
     public static boolean active() {

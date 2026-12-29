@@ -780,7 +780,12 @@ final class PanoramaPreview extends GuiScreen {
                 mouseY);
             else if (button != null && button.id == EXPORT) {
                 List<String> lines = new ArrayList<>(
-                    PanoramaGallery.nameTooltip(fontRendererObj, PanoramaFiles.displayName(name), mouseX, width));
+                    PanoramaGallery.nameTooltip(
+                        fontRendererObj,
+                        MenuPanorama.preview.scene == null ? PanoramaFiles.displayName(name)
+                            : MenuPanorama.preview.scene.id,
+                        mouseX,
+                        width));
                 lines.add(text("details", MenuPanorama.preview.faceSize));
                 drawHoveringText(lines, mouseX, mouseY, fontRendererObj);
             }

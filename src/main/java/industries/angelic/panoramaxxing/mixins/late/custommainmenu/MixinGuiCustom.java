@@ -34,6 +34,8 @@ public abstract class MixinGuiCustom extends GuiScreen implements CustomPanorama
     public GuiConfig guiConfig;
     @Shadow
     private int panoramaTimer;
+    @Shadow
+    private ITexture[] titlePanoramaPaths;
 
     @Shadow
     protected abstract void renderSkybox(int mouseX, int mouseY, float partialTicks);
@@ -63,10 +65,20 @@ public abstract class MixinGuiCustom extends GuiScreen implements CustomPanorama
     }
 
     @Override
-    public boolean panoramaxxing$usesPackFaces() {
-        String path = ((AccessorPanorama) guiConfig.panorama).panoramaxxing$images();
-        String vanilla = PanoramaPack.FACE + "%c.png";
-        return vanilla.equals(path) || ("minecraft:" + vanilla).equals(path);
+    public String panoramaxxing$images() {
+        return ((AccessorPanorama) guiConfig.panorama).panoramaxxing$images();
+    }
+
+    @Override
+    public void panoramaxxing$resetImages(String images) {
+        Panorama old = guiConfig.panorama;
+        Panorama replacement = new Panorama(guiConfig, images, old.blur, old.gradient);
+        replacement.animate = old.animate;
+        replacement.animationSpeed = old.animationSpeed;
+        replacement.position = old.position;
+        replacement.synced = old.synced;
+        guiConfig.panorama = replacement;
+        titlePanoramaPaths = replacement.locations;
     }
 
     @Override

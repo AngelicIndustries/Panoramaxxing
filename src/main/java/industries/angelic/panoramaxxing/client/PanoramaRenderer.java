@@ -29,10 +29,9 @@ public final class PanoramaRenderer {
     private PanoramaRenderer() {}
 
     private static PanoramaPack pack() {
-        if (preview != null || MenuPanorama.active()
-            || (customMenu != null && !PanoramaPack.locked() && !customMenu.panoramaxxing$usesPackFaces())) {
-            return PanoramaPack.EMPTY;
-        }
+        if (preview != null || MenuPanorama.active()) return PanoramaPack.EMPTY;
+        if (customMenu != null && !PanoramaPack.locked())
+            return PanoramaPack.forMenu(customMenu.panoramaxxing$images());
         return PanoramaPack.loaded;
     }
 

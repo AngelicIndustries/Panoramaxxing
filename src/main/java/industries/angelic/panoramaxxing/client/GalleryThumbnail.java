@@ -24,7 +24,8 @@ final class GalleryThumbnail {
 
     static GalleryThumbnail read(File directory, PanoramaPack resource) {
         GalleryThumbnail result = new GalleryThumbnail(directory);
-        try (PackImporter pack = resource == null ? null : new PackImporter(resource.source)) {
+        try (PackImporter pack = resource == null || resource.source == null ? null
+            : new PackImporter(resource.source)) {
             result.pack = pack;
             result.image = result
                 .project(resource == null ? PanoramaSettings.read(directory).frame : resource.settings.frame);

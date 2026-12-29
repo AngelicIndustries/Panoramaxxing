@@ -17,7 +17,7 @@ final class Favourites {
 
     Favourites(List<String> captures) {
         for (String name : captures) {
-            if (Files.isRegularFile(marker(name))) starred.add(name);
+            if (isStarred(name)) starred.add(name);
         }
     }
 
@@ -26,6 +26,10 @@ final class Favourites {
             .toPath()
             .resolve(name)
             .resolve(MARKER);
+    }
+
+    static boolean isStarred(String name) {
+        return Files.isRegularFile(marker(name));
     }
 
     boolean contains(String name) {
@@ -52,7 +56,7 @@ final class Favourites {
     static void shuffle() {
         List<String> names = MenuPanorama.captures();
         String previous = PanoramaConfig.selection();
-        names.removeIf(name -> previous.equals(name) || !Files.isRegularFile(marker(name)));
+        names.removeIf(name -> previous.equals(name) || !isStarred(name));
         Collections.shuffle(names);
         for (String name : names) {
             if (MenuPanorama.load(name)) {

@@ -30,17 +30,36 @@ public final class PanoramaGallery extends PanoramaScroll {
 
     private static final int BACK = 0, SORT = 1, CONFIG = 2, FILTER = 3, IMPORT = 4, SHUFFLE = 5;
     private static final int TOP = 36, FOOTER = 66, GAP = 6;
-    private static final int GREEN = 0xFF55FF55;
+    private static final int GREEN = 0xFF55FF55, YELLOW = 0xFFFFFF55;
     private static boolean sortByName;
     // Empty names are invalid for local captures. Keep the virtual key out of all filesystem operations.
     private static final String PACK = "";
     private PanoramaPack resource;
+    private CmmScene cmm;
     private final GuiScreen parent;
     private final List<String> captures = new ArrayList<>();
     private Favourites favourites;
     private StarButton filter;
     private GuiButton shuffle, importButton;
     private GuiButton[] popup;
+
+    private enum Option {
+
+        FROM_PACK("gallery.fromPack"),
+        FROM_FILE("gallery.fromFile"),
+        APPLY("preview.apply"),
+        DUPLICATE("gallery.duplicate"),
+        EXPORT("preview.export"),
+        DELETE("gallery.delete");
+
+        private final String key;
+
+        Option(String key) {
+            this.key = "panoramaxxing." + key;
+        }
+    }
+
+    private Option[] menuOptions;
     private String menuTarget;
     private Future<File> picker;
     private int menuFocus = -1, menuMouseX, menuMouseY;
@@ -111,6 +130,10 @@ public final class PanoramaGallery extends PanoramaScroll {
             resource = PanoramaPack.loaded;
         }
         if (!onlyFavourites && resource.source != null) captures.add(0, PACK);
+        CmmScene scene = CmmScene.current();
+        if (scene != cmm) invalidate(CmmScene.KEY);
+        cmm = scene;
+        if (!onlyFavourites && cmm != null) captures.add(0, CmmScene.KEY);
         int rows = (captures.size() + columns - 1) / columns;
         int content = rows * rowHeight - GAP;
         layoutScroll(TOP, visibleHeight, width - 10, content, rowHeight, position);
@@ -164,40 +187,72 @@ public final class PanoramaGallery extends PanoramaScroll {
                     null,
                     importButton.xPosition + importButton.width,
                     importButton.yPosition + importButton.height,
-                    text("fromPack"),
-                    text("fromFile"));
+                    Option.FROM_PACK,
+                    Option.FROM_FILE);
                 break;
         }
     }
 
-    private void showPopup(String target, int anchorX, int anchorY, String... options) {
+    private void showPopup(String target, int anchorX, int anchorY, Option... options) {
+        menuOptions = options;
         int w = 0;
-        for (String label : options) w = Math.max(w, fontRendererObj.getStringWidth(label) + 24);
+        String[] labels = new String[options.length];
+        for (int i = 0; i < options.length; i++) {
+            labels[i] = I18n.format(options[i].key);
+            w = Math.max(w, fontRendererObj.getStringWidth(labels[i]) + 24);
+        }
         int x = MathHelper.clamp_int(target == null ? anchorX - w : anchorX, 2, width - w - 2);
         int y = anchorY + 20 * options.length + 2 <= height ? anchorY : anchorY - 20 * (options.length + 1);
         menuTarget = target;
         popup = new GuiButton[options.length];
-        for (int i = 0; i < options.length; i++) popup[i] = new GuiButton(i, x, y + i * 20, w, 20, options[i]);
+        for (int i = 0; i < options.length; i++) {
+            popup[i] = new GuiButton(i, x, y + i * 20, w, 20, labels[i]);
+            popup[i].enabled = switch (options[i]) {
+                case APPLY -> !PanoramaPack.locked();
+                case DELETE -> !favourites.contains(target);
+                default -> true;
+            };
+        }
         menuMouseX = menuFocus = -1;
         jumpTo(scroll);
+    }
+
+    private int optionAt(int x, int y) {
+        // Include disabled rows so clicking or pressing Enter on them does nothing.
+        GuiButton first = popup[0];
+        if (x < first.xPosition || x >= first.xPosition + first.width || y < first.yPosition) return -1;
+        int index = (y - first.yPosition) / 20;
+        return index < popup.length ? index : -1;
     }
 
     private void chooseOption(int index) {
         if (!popup[index].enabled) return;
         popup[index].func_146113_a(mc.getSoundHandler());
         popup = null;
-        if (menuTarget == null) {
-            if (index == 0) mc.displayGuiScreen(new PanoramaImport(this, null));
-            else pickFile();
-        } else if (PACK.equals(menuTarget)) {
-            mc.displayGuiScreen(PanoramaImport.fromActivePack(this, resource.source));
-        } else if (index == 0) {
-            if (PanoramaPack.locked()) return;
-            if (MenuPanorama.load(menuTarget)) PanoramaConfig.select(menuTarget);
-            else error = "invalid";
-        } else if (index == 1) {
-            mc.displayGuiScreen(PanoramaImport.duplicate(this, menuTarget));
-        } else confirmDelete(menuTarget);
+        switch (menuOptions[index]) {
+            case FROM_PACK -> mc.displayGuiScreen(new PanoramaImport(this, null));
+            case FROM_FILE -> pickFile();
+            case APPLY -> {
+                if (!MenuPanorama.applySaved(menuTarget)) error = "invalid";
+            }
+            case DUPLICATE -> {
+                if (PACK.equals(menuTarget)) mc.displayGuiScreen(PanoramaImport.fromActivePack(this, resource.source));
+                else if (CmmScene.KEY.equals(menuTarget)) mc.displayGuiScreen(PanoramaImport.duplicate(this, cmm));
+                else mc.displayGuiScreen(PanoramaImport.duplicate(this, menuTarget));
+            }
+            case EXPORT -> {
+                if (loadPreview(menuTarget)) mc.displayGuiScreen(
+                    new PanoramaExport(PanoramaPreview.background(mc, width, height), menuTarget, this));
+            }
+            case DELETE -> confirmDelete(menuTarget);
+        }
+    }
+
+    private boolean loadPreview(String name) {
+        boolean loaded = CmmScene.KEY.equals(name) ? MenuPanorama.preview.readScene(cmm)
+            : MenuPanorama.preview.read(name);
+        if (!loaded) error = "invalid";
+        return loaded;
     }
 
     void pickFile() {
@@ -269,18 +324,21 @@ public final class PanoramaGallery extends PanoramaScroll {
     }
 
     private boolean overCorner(int index, int x, int y, boolean right) {
-        if (index < 0 || (right && PACK.equals(captures.get(index)))) return false;
+        if (index < 0) return false;
+        if (right && (PACK.equals(captures.get(index)) || CmmScene.KEY.equals(captures.get(index)))) return false;
         int start = left + index % columns * (tileWidth + GAP);
         double top = TOP + index / columns * rowHeight - displayedScroll;
         return y < top + 19 && (right ? x >= start + tileWidth - 19 : x < start + 19);
     }
 
     private void confirmDelete(String name) {
+        boolean menu = CmmScene.KEY.equals(name);
         String warning = text(
-            !PanoramaPack.locked() && name.equals(PanoramaConfig.selection()) ? "deleteActive" : "deleteWarning");
+            menu ? "deleteCmm"
+                : !PanoramaPack.locked() && name.equals(PanoramaConfig.selection()) ? "deleteActive" : "deleteWarning");
         String label = label(name);
         GuiYesNo dialog = new GuiYesNo((confirmed, ignored) -> {
-            boolean failed = confirmed && !MenuPanorama.delete(name);
+            boolean failed = confirmed && !(menu ? cmm.delete() : MenuPanorama.delete(name));
             if (confirmed) invalidate(name);
             mc.displayGuiScreen(this);
             if (failed) error = "deleteError";
@@ -294,7 +352,10 @@ public final class PanoramaGallery extends PanoramaScroll {
                     drawCenteredString(fontRendererObj, line, width / 2, lineY, 0xFFFF55);
                     lineY += 10;
                 }
-                drawCenteredString(fontRendererObj, warning, width / 2, lineY + 6, 0xFFFFFF);
+                for (String line : fontRendererObj.listFormattedStringToWidth(warning, width - 24)) {
+                    drawCenteredString(fontRendererObj, line, width / 2, lineY + 6, 0xFFFFFF);
+                    lineY += 10;
+                }
             }
 
             @Override
@@ -309,13 +370,9 @@ public final class PanoramaGallery extends PanoramaScroll {
     protected void mouseClicked(int x, int y, int button) {
         if (picker != null) return;
         if (popup != null) {
-            for (GuiButton option : popup) {
-                if (button == 0 && option.mousePressed(mc, x, y)) {
-                    chooseOption(option.id);
-                    return;
-                }
-            }
-            popup = null;
+            int index = optionAt(x, y);
+            if (button == 0 && index >= 0) chooseOption(index);
+            else popup = null;
             return;
         }
         if (button == 0 && y >= TOP && y < TOP + visibleHeight) {
@@ -330,17 +387,17 @@ public final class PanoramaGallery extends PanoramaScroll {
                 int leftEdge = left + index % columns * (tileWidth + GAP);
                 int topEdge = TOP + index / columns * rowHeight - (int) displayedScroll;
                 if (PACK.equals(name)) {
-                    showPopup(name, leftEdge + 2, topEdge + 19, text("duplicate"));
-                    return;
+                    showPopup(name, leftEdge + 2, topEdge + 19, Option.DUPLICATE);
+                } else {
+                    showPopup(
+                        name,
+                        leftEdge + 2,
+                        topEdge + 19,
+                        Option.APPLY,
+                        Option.DUPLICATE,
+                        Option.EXPORT,
+                        Option.DELETE);
                 }
-                showPopup(
-                    name,
-                    leftEdge + 2,
-                    topEdge + 19,
-                    I18n.format("panoramaxxing.preview.apply"),
-                    text("duplicate"),
-                    text("delete"));
-                popup[0].enabled = !PanoramaPack.locked();
                 return;
             }
             if (PACK.equals(name)) {
@@ -352,10 +409,7 @@ public final class PanoramaGallery extends PanoramaScroll {
                 else if (onlyFavourites) refresh(scroll);
                 return;
             }
-            if (!MenuPanorama.preview.read(name)) {
-                error = "invalid";
-                return;
-            }
+            if (!loadPreview(name)) return;
             mc.displayGuiScreen(new PanoramaPreview(name, mc.renderViewEntity, this));
             return;
         }
@@ -409,19 +463,16 @@ public final class PanoramaGallery extends PanoramaScroll {
             if (mouseX != menuMouseX || mouseY != menuMouseY) {
                 menuMouseX = mouseX;
                 menuMouseY = mouseY;
-                menuFocus = -1;
-                for (GuiButton option : popup) {
-                    if (option.mousePressed(mc, mouseX, mouseY)) menuFocus = option.id;
-                }
+                menuFocus = optionAt(mouseX, mouseY);
             }
             for (GuiButton option : popup) {
                 boolean focused = option.id == menuFocus;
-                if (!option.enabled) option.drawButton(mc, mouseX, mouseY);
-                else option.drawButton(mc, focused ? option.xPosition : -1, focused ? option.yPosition : -1);
+                option.drawButton(mc, focused ? option.xPosition : -1, focused ? option.yPosition : -1);
             }
-            if (!first.enabled && first.func_146115_a()) {
+            if (menuFocus >= 0 && !popup[menuFocus].enabled) {
+                String hint = menuOptions[menuFocus] == Option.DELETE ? "unstarFirst" : "locked";
                 drawHoveringText(
-                    nameTooltip(fontRendererObj, text("locked"), mouseX, width),
+                    nameTooltip(fontRendererObj, text(hint), mouseX, width),
                     mouseX,
                     mouseY,
                     fontRendererObj);
@@ -436,7 +487,11 @@ public final class PanoramaGallery extends PanoramaScroll {
             if (actions) drawCreativeTabHoveringText(text("actions"), mouseX, mouseY);
             else if (star)
                 drawCreativeTabHoveringText(text(favourites.contains(name) ? "removeStar" : "addStar"), mouseX, mouseY);
-            else if (fontRendererObj.getStringWidth(label) > tileWidth - 6)
+            else if (CmmScene.KEY.equals(name)) {
+                List<String> lines = new ArrayList<>(nameTooltip(fontRendererObj, text("cmmHint"), mouseX, width));
+                lines.addAll(nameTooltip(fontRendererObj, cmm.namespace + ":" + cmm.id, mouseX, width));
+                drawHoveringText(lines, mouseX, mouseY, fontRendererObj);
+            } else if (fontRendererObj.getStringWidth(label) > tileWidth - 6)
                 drawHoveringText(nameTooltip(fontRendererObj, label, mouseX, width), mouseX, mouseY, fontRendererObj);
         }
         if (filter.func_146115_a())
@@ -446,6 +501,7 @@ public final class PanoramaGallery extends PanoramaScroll {
     }
 
     private String label(String name) {
+        if (CmmScene.KEY.equals(name)) return cmm.id;
         return PACK.equals(name) ? resource.source.getName() : PanoramaFiles.displayName(name);
     }
 
@@ -486,19 +542,21 @@ public final class PanoramaGallery extends PanoramaScroll {
     private void drawTile(int index, int x, int y, boolean hovered, boolean star, boolean actions) {
         String name = captures.get(index);
         boolean locked = PACK.equals(name);
+        boolean menu = CmmScene.KEY.equals(name);
         Tile tile = cache.computeIfAbsent(name, unused -> new Tile());
         GalleryThumbnail thumbnail = tile.thumbnail;
         // Never queue offscreen work when scrolling quickly.
         if (thumbnail == null && (loading == null || loading.isDone())) {
-            PanoramaPack pack = locked ? resource : null;
-            File capture = locked ? pack.source : new File(MenuPanorama.root(), name);
+            PanoramaPack pack = locked ? resource : menu ? cmm.pack : null;
+            File capture = locked ? pack.source : menu ? cmm.directory.toFile() : new File(MenuPanorama.root(), name);
             loading = worker.submit(() -> { tile.thumbnail = GalleryThumbnail.read(capture, pack); });
         }
         int right = x + tileWidth;
         int bottom = y + rowHeight - GAP;
-        boolean selected = locked || (resource.source == null && PanoramaConfig.selection()
-            .equals(name));
-        int border = hovered ? 0xFFFFFFFF : selected ? GREEN : 0xFF505050;
+        String selectionKey = menu ? MenuPanorama.DEFAULT : name;
+        boolean selected = locked || (resource.source == null && selectionKey.equals(PanoramaConfig.selection()));
+        int accent = menu ? YELLOW : GREEN;
+        int border = hovered ? 0xFFFFFFFF : selected ? accent : 0xFF505050;
         drawRect(x, y, right, bottom, border);
         drawRect(x + 1, y + 1, right - 1, bottom - 1, hovered ? 0xFF404040 : 0xFF202020);
         if (thumbnail != null && thumbnail.image != null) {
@@ -521,7 +579,7 @@ public final class PanoramaGallery extends PanoramaScroll {
                 (y + bottom) / 2 - 12,
                 0xFFFFFF);
         }
-        if (!locked) StarButton.drawStar(mc, right - 15, y + 6, favourites.contains(name), star);
+        if (!locked && !menu) StarButton.drawStar(mc, right - 15, y + 6, favourites.contains(name), star);
         IconButton.drawActions(mc, x + 2, y + 2, actions);
         int activeWidth = fontRendererObj.getStringWidth(text("active")) + 6;
         if (locked) {
@@ -529,13 +587,21 @@ public final class PanoramaGallery extends PanoramaScroll {
             drawRect(start, y + 4, start + activeWidth + 13, y + 17, 0xC0101010);
             drawString(fontRendererObj, text("active"), start + 3, y + 7, GREEN);
             IconButton.drawLock(mc, start + activeWidth, y + 4);
+        } else if (menu) {
+            String mark = text("cmm");
+            badge(mark, x + (tileWidth - fontRendererObj.getStringWidth(mark) - 6) / 2, y + 4, YELLOW);
         } else if (selected && activeWidth <= tileWidth - 38)
             badge(text("active"), x + (tileWidth - activeWidth) / 2, y + 4, GREEN);
         String label = label(name);
         if (fontRendererObj.getStringWidth(label) > tileWidth - 6)
             label = fontRendererObj.trimStringToWidth(label, tileWidth - 6 - fontRendererObj.getStringWidth("..."))
                 + "...";
-        drawCenteredString(fontRendererObj, label, x + tileWidth / 2, bottom - 13, selected ? GREEN : 0xFFFFFF);
+        drawCenteredString(
+            fontRendererObj,
+            label,
+            x + tileWidth / 2,
+            bottom - 13,
+            menu || selected ? accent : 0xFFFFFF);
     }
 
     private void badge(String label, int x, int y, int color) {
