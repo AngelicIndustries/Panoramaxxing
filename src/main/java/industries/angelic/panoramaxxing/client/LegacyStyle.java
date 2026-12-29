@@ -31,6 +31,18 @@ final class LegacyStyle {
         return String.format(Locale.ROOT, "%08X", argb);
     }
 
+    boolean matches(LegacyStyle other) {
+        return other != null && downsample == other.downsample
+            && start == other.start
+            && end == other.end
+            && angle == other.angle
+            && rainbow == other.rainbow
+            && fadeIn == other.fadeIn
+            && fadeOut == other.fadeOut
+            && blurCurve == other.blurCurve
+            && backgroundCurve == other.backgroundCurve;
+    }
+
     JsonObject json() {
         JsonObject out = new JsonObject();
         out.addProperty("downsample", downsample);

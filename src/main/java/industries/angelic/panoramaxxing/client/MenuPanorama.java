@@ -63,7 +63,10 @@ public final class MenuPanorama {
     boolean saveSettings(PanoramaSettings value) {
         try {
             value.write(new File(root(), loaded));
-            settings = value;
+            // Review stays open after Save. Later edits must not mutate the saved view.
+            settings = value.copy();
+            if (selected.loaded.equals(loaded)) selected.settings = settings.copy();
+            if (dimension.loaded.equals(loaded)) dimension.settings = settings.copy();
             return true;
         } catch (IOException e) {
             LogManager.getLogger("Panoramaxxing")
@@ -117,12 +120,36 @@ public final class MenuPanorama {
         return names;
     }
 
+    private static boolean firstMenu = true;
+
     static void prepare() {
+        if (firstMenu) {
+            firstMenu = false;
+            if (PanoramaConfig.shuffleEnabled()) Favourites.shuffle();
+        }
         String name = PanoramaConfig.selection();
         if (!load(name)) {
             PanoramaConfig.select(DEFAULT);
             load(DEFAULT);
         }
+    }
+
+    static boolean delete(String name) {
+        if (!PanoramaFiles.validName(name)) return false;
+        try {
+            PanoramaFiles.delete(
+                root().toPath()
+                    .resolve(name));
+        } catch (IOException e) {
+            LogManager.getLogger("Panoramaxxing")
+                .warn("Cannot delete panorama {}", name, e);
+            return false;
+        }
+        PanoramaConfig.forget(name);
+        if (name.equals(selected.loaded)) selected.read(DEFAULT);
+        if (name.equals(dimension.loaded)) dimension.read(DEFAULT);
+        if (name.equals(preview.loaded)) preview.read(DEFAULT);
+        return true;
     }
 
     static boolean load(String name) {
@@ -155,31 +182,40 @@ public final class MenuPanorama {
                 .warn("Cannot read panorama {}", name, e);
             return false;
         }
-        TextureManager manager = Minecraft.getMinecraft()
-            .getTextureManager();
-        for (int i = 0; i < images.length; i++) {
-            textures[i].upload(images[i]);
-            manager.loadTexture(faces[i], textures[i]);
-        }
-        hasVignette = false;
+        BufferedImage overlay = null;
         File mask = new File(directory, CaptureVignette.FILE);
         if (mask.isFile()) {
             try {
                 BufferedImage image = ImageIO.read(mask);
                 if (image != null && image.getWidth() == CaptureVignette.MASK_SIZE
                     && image.getHeight() == CaptureVignette.MASK_SIZE) {
-                    vignette.upload(image);
-                    hasVignette = true;
+                    overlay = image;
                 }
             } catch (IOException | RuntimeException e) {
                 LogManager.getLogger("Panoramaxxing")
                     .warn("Cannot read panorama vignette {}", mask, e);
             }
         }
-        faceSize = images[0].getWidth();
-        settings = PanoramaSettings.read(directory);
-        loaded = name;
+        install(name, images, overlay);
         return true;
+    }
+
+    void install(String name, BufferedImage[] images, BufferedImage overlay) {
+        install(name, images, overlay, PanoramaSettings.read(new File(root(), name)));
+    }
+
+    void install(String name, BufferedImage[] images, BufferedImage overlay, PanoramaSettings view) {
+        TextureManager manager = Minecraft.getMinecraft()
+            .getTextureManager();
+        for (int i = 0; i < images.length; i++) {
+            textures[i].upload(images[i]);
+            manager.loadTexture(faces[i], textures[i]);
+        }
+        hasVignette = overlay != null;
+        if (hasVignette) vignette.upload(overlay);
+        faceSize = images[0].getWidth();
+        settings = view;
+        loaded = name;
     }
 
     public static boolean active() {

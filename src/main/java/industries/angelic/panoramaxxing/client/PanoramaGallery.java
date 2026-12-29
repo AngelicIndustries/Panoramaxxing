@@ -14,6 +14,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.audio.PositionedSoundRecord;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.gui.GuiYesNo;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.renderer.texture.TextureUtil;
 import net.minecraft.client.resources.I18n;
@@ -25,15 +26,20 @@ import org.lwjgl.opengl.GL11;
 
 public final class PanoramaGallery extends GuiScreen {
 
-    private static final int BACK = 0, SORT = 1, CONFIG = 2;
-    private static final int TOP = 28, FOOTER = 32, GAP = 6;
+    private static final int BACK = 0, SORT = 1, CONFIG = 2, FILTER = 3, IMPORT = 4, SHUFFLE = 5;
+    private static final int TOP = 36, FOOTER = 66, GAP = 6;
     private static final int SCROLLBAR_WIDTH = 6, RIGHT_MARGIN = 4;
     private static final int GREEN = 0xFF55FF55;
     private static boolean sortByName;
     private final GuiScreen parent;
     private final ScrollingExtrasCompat extras = ScrollingExtrasCompat.create();
-    private final List<String> newest = MenuPanorama.captures();
-    private final List<String> captures = new ArrayList<>(newest);
+    private final List<String> captures = new ArrayList<>();
+    private Favourites favourites;
+    private StarButton filter;
+    private GuiButton shuffle;
+    private boolean onlyFavourites;
+    private String error;
+    private String reveal;
     private ConfigButton configButton;
     private final Map<String, Tile> cache = new LinkedHashMap<>(32, 0.75f, true);
     private ExecutorService worker;
@@ -46,11 +52,9 @@ public final class PanoramaGallery extends GuiScreen {
     private int scale;
     private boolean dragging;
     private double dragOffset;
-    private int failed = -1;
 
     PanoramaGallery(GuiScreen parent) {
         this.parent = parent;
-        if (sortByName) captures.sort(String.CASE_INSENSITIVE_ORDER);
     }
 
     private static String text(String key) {
@@ -78,17 +82,56 @@ public final class PanoramaGallery extends GuiScreen {
         // Avoid showing a thin strip of the next row on compact screens.
         int leftover = (visibleHeight + GAP) % rowHeight;
         if (leftover < 16) visibleHeight -= leftover;
+        filter = new StarButton(FILTER, width - 48, 6, onlyFavourites);
+        buttonList.add(filter);
+        configButton = new ConfigButton(CONFIG, width - 26, 6);
+        buttonList.add(configButton);
+        int mid = width / 2;
+        buttonList.add(new GuiButton(SORT, mid - 154, height - 52, 150, 20, sortLabel()));
+        shuffle = new GuiButton(SHUFFLE, mid + 4, height - 52, 150, 20, shuffleLabel());
+        buttonList.add(shuffle);
+        buttonList.add(new GuiButton(IMPORT, mid - 154, height - 28, 150, 20, text("import")));
+        buttonList.add(new GuiButton(BACK, mid + 4, height - 28, 150, 20, I18n.format("gui.back")));
+        refresh(scroll);
+        if (reveal != null) {
+            int index = captures.indexOf(reveal);
+            if (index >= 0) jumpTo(index / columns * rowHeight);
+            reveal = null;
+        }
+    }
+
+    private void refresh(double position) {
+        captures.clear();
+        captures.addAll(MenuPanorama.captures());
+        favourites = new Favourites(captures);
+        if (onlyFavourites) captures.removeIf(name -> !favourites.contains(name));
+        if (sortByName) captures.sort(String.CASE_INSENSITIVE_ORDER);
         int rows = (captures.size() + columns - 1) / columns;
         int content = rows * rowHeight - GAP;
         maxScroll = Math.max(0, content - visibleHeight);
-        jumpTo(scroll);
+        jumpTo(position);
+        displayedScroll = scroll;
         if (maxScroll > 0) {
             thumbHeight = MathHelper.clamp_int(visibleHeight * visibleHeight / content, 32, visibleHeight - 8);
         }
-        buttonList.add(new GuiButton(SORT, 6, 4, 86, 20, sortLabel()));
-        configButton = new ConfigButton(CONFIG, width - 26, 4);
-        buttonList.add(configButton);
-        buttonList.add(new GuiButton(BACK, width - 82, height - 26, 76, 20, I18n.format("gui.back")));
+        dragging = false;
+        error = null;
+    }
+
+    void invalidate(String name) {
+        Tile tile = cache.remove(name);
+        if (tile != null) tile.release();
+    }
+
+    void imported(PackImporter.Result result) {
+        onlyFavourites = false;
+        reveal = result.name;
+        MenuPanorama.preview.install(result.name, result.faces, result.mask, result.settings);
+        mc.displayGuiScreen(new PanoramaPreview(result.name, mc.renderViewEntity, this));
+    }
+
+    private String shuffleLabel() {
+        return text(PanoramaConfig.shuffleEnabled() ? "shuffleOn" : "shuffleOff");
     }
 
     private String sortLabel() {
@@ -107,14 +150,19 @@ public final class PanoramaGallery extends GuiScreen {
             case SORT:
                 sortByName = !sortByName;
                 button.displayString = sortLabel();
-                if (sortByName) captures.sort(String.CASE_INSENSITIVE_ORDER);
-                else {
-                    captures.clear();
-                    captures.addAll(newest);
-                }
-                jumpTo(0);
-                failed = -1;
-                dragging = false;
+                refresh(0);
+                break;
+            case FILTER:
+                onlyFavourites = !onlyFavourites;
+                filter.filtered = onlyFavourites;
+                refresh(0);
+                break;
+            case SHUFFLE:
+                PanoramaConfig.toggleShuffle();
+                shuffle.displayString = shuffleLabel();
+                break;
+            case IMPORT:
+                mc.displayGuiScreen(new PanoramaImport(this));
                 break;
         }
     }
@@ -229,6 +277,42 @@ public final class PanoramaGallery extends GuiScreen {
         return index < captures.size() ? index : -1;
     }
 
+    private boolean overCorner(int index, int x, int y, boolean right) {
+        if (index < 0) return false;
+        int start = left + index % columns * (tileWidth + GAP);
+        double top = TOP + index / columns * rowHeight - displayedScroll;
+        return y < top + 19 && (right ? x >= start + tileWidth - 19 : x < start + 19);
+    }
+
+    private void confirmDelete(String name) {
+        String warning = text(name.equals(PanoramaConfig.selection()) ? "deleteActive" : "deleteWarning");
+        String label = PanoramaFiles.displayName(name);
+        GuiYesNo dialog = new GuiYesNo((confirmed, ignored) -> {
+            boolean failed = confirmed && !MenuPanorama.delete(name);
+            if (confirmed) invalidate(name);
+            mc.displayGuiScreen(this);
+            if (failed) error = "deleteError";
+        }, text("deleteTitle"), "", text("delete"), I18n.format("gui.cancel"), 0) {
+
+            @Override
+            public void drawScreen(int x, int y, float ticks) {
+                super.drawScreen(x, y, ticks);
+                int lineY = 88;
+                for (String line : fontRendererObj.listFormattedStringToWidth(label, width - 20)) {
+                    drawCenteredString(fontRendererObj, line, width / 2, lineY, 0xFFFF55);
+                    lineY += 10;
+                }
+                drawCenteredString(fontRendererObj, warning, width / 2, lineY + 6, 0xFFFFFF);
+            }
+
+            @Override
+            protected void keyTyped(char character, int key) {
+                if (key == 1) mc.displayGuiScreen(PanoramaGallery.this);
+            }
+        };
+        mc.displayGuiScreen(dialog);
+    }
+
     @Override
     protected void mouseClicked(int x, int y, int button) {
         if (button == 0 && y >= TOP && y < TOP + visibleHeight) {
@@ -248,11 +332,20 @@ public final class PanoramaGallery extends GuiScreen {
             mc.getSoundHandler()
                 .playSound(PositionedSoundRecord.func_147674_a(new ResourceLocation("gui.button.press"), 1));
             String name = captures.get(index);
-            if (!MenuPanorama.preview.read(name)) {
-                failed = index;
+            error = null;
+            if (overCorner(index, x, y, false)) {
+                confirmDelete(name);
                 return;
             }
-            failed = -1;
+            if (overCorner(index, x, y, true)) {
+                if (!favourites.toggle(name)) error = "starError";
+                else if (onlyFavourites) refresh(scroll);
+                return;
+            }
+            if (!MenuPanorama.preview.read(name)) {
+                error = "invalid";
+                return;
+            }
             mc.displayGuiScreen(new PanoramaPreview(name, mc.renderViewEntity, this));
             return;
         }
@@ -266,29 +359,50 @@ public final class PanoramaGallery extends GuiScreen {
         else updateScroll();
         // Use the same display-pixel offset for the grid and its hit boxes at every GUI scale.
         displayedScroll = Math.round(scroll * scale) / (double) scale;
-        drawGradientRect(0, 0, width, height, 0xFF202020, 0xFF101010);
-        drawCenteredString(fontRendererObj, text("title"), width / 2, 9, 0xFFFFFF);
+        drawDefaultBackground();
+        int bottom = height - FOOTER + 4;
+        drawRect(0, TOP - 4, width, bottom, 0x80000000);
+        drawGradientRect(0, TOP - 4, width, TOP, 0xFF000000, 0);
+        drawGradientRect(0, bottom - 4, width, bottom, 0, 0xFF000000);
+        if (error == null) drawCenteredString(fontRendererObj, text("title"), width / 2, 12, 0xFFFFFF);
+        int hovered = tileAt(mouseX, mouseY);
+        boolean star = overCorner(hovered, mouseX, mouseY, true);
+        boolean trash = overCorner(hovered, mouseX, mouseY, false);
         if (captures.isEmpty()) {
-            drawCenteredString(fontRendererObj, text("empty"), width / 2, height / 2 - 12, 0xFFFFFF);
-            drawCenteredString(fontRendererObj, text("capture"), width / 2, height / 2 + 3, 0xFFFFFF);
+            drawCenteredString(
+                fontRendererObj,
+                text(onlyFavourites ? "noFavourites" : "empty"),
+                width / 2,
+                (TOP + bottom) / 2 - 12,
+                0xFFFFFF);
+            drawCenteredString(
+                fontRendererObj,
+                text(onlyFavourites ? "starHint" : "capture"),
+                width / 2,
+                (TOP + bottom) / 2 + 3,
+                0xFFFFFF);
         } else {
-            int hovered = tileAt(mouseX, mouseY);
-            drawGrid(hovered);
+            drawGrid(hovered, star, trash);
             if (maxScroll > 0) drawScrollbar();
-            boolean error = failed >= 0 && (hovered == failed || hovered == -1);
-            drawString(fontRendererObj, text(error ? "invalid" : "hint"), 8, height - 20, error ? 0xFF5555 : 0xFFFFFF);
         }
         super.drawScreen(mouseX, mouseY, partialTicks);
-        int hovered = tileAt(mouseX, mouseY);
+        if (error != null) drawCenteredString(fontRendererObj, text(error), width / 2, 12, 0xFF5555);
         if (hovered >= 0) {
-            String label = PanoramaFiles.displayName(captures.get(hovered));
-            if (fontRendererObj.getStringWidth(label) > tileWidth - 6)
+            String name = captures.get(hovered);
+            String label = PanoramaFiles.displayName(name);
+            if (trash) drawCreativeTabHoveringText(text("delete"), mouseX, mouseY);
+            else if (star)
+                drawCreativeTabHoveringText(text(favourites.contains(name) ? "removeStar" : "addStar"), mouseX, mouseY);
+            else if (fontRendererObj.getStringWidth(label) > tileWidth - 6)
                 drawCreativeTabHoveringText(label, width - 4, mouseY);
         }
+        if (filter.func_146115_a())
+            drawCreativeTabHoveringText(text(onlyFavourites ? "showAll" : "showFavourites"), mouseX, mouseY);
+        if (shuffle.func_146115_a()) drawCreativeTabHoveringText(text("shuffleHint"), mouseX, mouseY);
         if (configButton.func_146115_a()) drawCreativeTabHoveringText(text("config"), mouseX, mouseY);
     }
 
-    private void drawGrid(int hovered) {
+    private void drawGrid(int hovered, boolean star, boolean trash) {
         int first = Math.max(0, (int) displayedScroll / rowHeight) * columns;
         int end = Math.min(captures.size(), (int) Math.ceil((displayedScroll + visibleHeight) / rowHeight) * columns);
         GL11.glPushMatrix();
@@ -300,7 +414,7 @@ public final class PanoramaGallery extends GuiScreen {
             for (int i = first; i < end; i++) {
                 int x = left + i % columns * (tileWidth + GAP);
                 int y = TOP + i / columns * rowHeight;
-                drawTile(i, x, y, i == hovered);
+                drawTile(i, x, y, i == hovered, i == hovered && star, i == hovered && trash);
             }
         } finally {
             GL11.glPopAttrib();
@@ -316,7 +430,7 @@ public final class PanoramaGallery extends GuiScreen {
         }
     }
 
-    private void drawTile(int index, int x, int y, boolean hovered) {
+    private void drawTile(int index, int x, int y, boolean hovered, boolean star, boolean trash) {
         String name = captures.get(index);
         Tile tile = cache.computeIfAbsent(name, unused -> new Tile());
         GalleryThumbnail thumbnail = tile.thumbnail;
@@ -352,7 +466,11 @@ public final class PanoramaGallery extends GuiScreen {
                 (y + bottom) / 2 - 12,
                 0xFFFFFF);
         }
-        if (selected) badge(text("active"), x + 3, y + 3, GREEN);
+        StarButton.drawStar(mc, right - 15, y + 6, favourites.contains(name), star);
+        IconButton.drawDelete(mc, x + 10, y + 10, trash);
+        int activeWidth = fontRendererObj.getStringWidth(text("active")) + 6;
+        if (selected && activeWidth <= tileWidth - 38)
+            badge(text("active"), x + (tileWidth - activeWidth) / 2, y + 4, GREEN);
         String label = PanoramaFiles.displayName(name);
         if (fontRendererObj.getStringWidth(label) > tileWidth - 6)
             label = fontRendererObj.trimStringToWidth(label, tileWidth - 6 - fontRendererObj.getStringWidth("..."))

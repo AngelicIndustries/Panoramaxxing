@@ -14,6 +14,7 @@ import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 
 import cpw.mods.fml.client.config.GuiSlider;
+import cpw.mods.fml.client.config.GuiUtils;
 
 final class PanoramaPreview extends GuiScreen {
 
@@ -30,8 +31,8 @@ final class PanoramaPreview extends GuiScreen {
     private boolean showEffects;
     private static final String PREFIX = "panoramaxxing.preview.";
     private static final int APPLY = 0, MENU = 1, PLAY = 2, DEFAULTS = 3, BACK = 4, INSPECT = 5, USE_VIEW = 6,
-        EXPORT = 7, SHOW_EFFECTS = 8, SPEED = 13, YAW = 14, PITCH = 15, FOV = 16, TOOL = 20, MOTION_MODE = 23,
-        RESET_SPEED = 24, RESET_SWAY = 25, SWAY = 26;
+        EXPORT = 7, SHOW_EFFECTS = 8, SAVE = 9, UNDO = 10, REDO = 11, SPEED = 13, YAW = 14, PITCH = 15, FOV = 16,
+        TOOL = 20, MOTION_MODE = 23, RESET_SPEED = 24, RESET_SWAY = 25, SWAY = 26;
     private long fadeUntil;
     private final GuiScreen parent;
     private final String name;
@@ -39,7 +40,9 @@ final class PanoramaPreview extends GuiScreen {
     private final ReviewPanel panel = new ReviewPanel();
     private MenuLayout layout;
     final PlaybackButton playButton = new PlaybackButton(PLAY);
-    private GuiButton resetSpeed;
+    private GuiButton resetSpeed, save, undo, redo;
+    private final PanoramaHistory history;
+    private long savedUntil;
     private boolean menuUi = true;
     private PanoramaFrame inspectionView;
     private boolean inspecting;
@@ -64,6 +67,7 @@ final class PanoramaPreview extends GuiScreen {
         playerView = camera == null ? new PanoramaFrame(0, PanoramaConfig.pitch, PanoramaConfig.verticalFov)
             : new PanoramaFrame(-camera.rotationYaw, camera.rotationPitch, PanoramaConfig.verticalFov);
         settings = MenuPanorama.preview.settings.copy();
+        history = new PanoramaHistory(settings);
     }
 
     static String text(String key, Object... args) {
@@ -96,6 +100,11 @@ final class PanoramaPreview extends GuiScreen {
     @Override
     public void initGui() {
         keepPreview = false;
+        initCamera();
+        controls();
+    }
+
+    private void initCamera() {
         layout = MenuLayout.current();
         if (layout != null) layout.resize(mc, width, height);
         if (lastFrame == 0) {
@@ -104,7 +113,26 @@ final class PanoramaPreview extends GuiScreen {
         }
         if (!canPlay()) playButton.playing = false;
         lastFrame = System.nanoTime();
-        controls();
+    }
+
+    static PanoramaPreview background(Minecraft client, int width, int height) {
+        PanoramaPreview view = new PanoramaPreview("", null, null);
+        view.mc = client;
+        view.width = width;
+        view.height = height;
+        view.initCamera();
+        return view;
+    }
+
+    void drawBackgroundPreview() {
+        updateCamera();
+        PanoramaRenderer.preview = this;
+        try {
+            PanoramaRenderer.draw(mc, MenuPanorama::bind);
+            if (PanoramaRenderer.gradient()) PanoramaGradient.draw(width, height);
+        } finally {
+            PanoramaRenderer.preview = null;
+        }
     }
 
     private boolean canPlay() {
@@ -168,10 +196,42 @@ final class PanoramaPreview extends GuiScreen {
         menu.enabled = layout != null;
         buttonList.add(menu);
         buttonList.add(new GuiButton(INSPECT, inspectX, 4, 56 + extra, 20, text("inspect")));
-        buttonList.add(new GuiButton(DEFAULTS, 30, y, 58 + extra, 20, text("defaults")));
-        buttonList.add(new GuiButton(APPLY, width - 220 - 2 * extra, y, 102 + extra, 20, text("apply")));
-        buttonList.add(new GuiButton(EXPORT, width - 114 - extra, y, 54 + extra, 20, text("export")));
+        // Keep the editor tools together, independent of the width of the menu actions.
+        save = new IconButton(SAVE, 32, y, IconButton.Icon.SAVE);
+        undo = new IconButton(UNDO, 54, y, IconButton.Icon.UNDO);
+        redo = new IconButton(REDO, 76, y, IconButton.Icon.REDO);
+        buttonList.add(save);
+        buttonList.add(undo);
+        buttonList.add(redo);
+        buttonList.add(new GuiButton(DEFAULTS, 98, y, 20, 20, GuiUtils.RESET_CHAR));
+        updateTools();
+
+        int exportWidth = Math.min(54 + extra, 46 + (width - 320) / 2);
+        int exportX = width - 60 - exportWidth;
+        int applyWidth = Math.min(102 + extra, exportX - 126);
+        buttonList.add(new GuiButton(APPLY, exportX - 4 - applyWidth, y, applyWidth, 20, text("apply")));
+        buttonList.add(new GuiButton(EXPORT, exportX, y, exportWidth, 20, text("export")));
         toolControls(28);
+    }
+
+    private void updateTools() {
+        save.enabled = settings.differsFrom(MenuPanorama.preview.settings);
+        undo.enabled = history.canUndo();
+        redo.enabled = history.canRedo();
+        if (save.enabled) savedUntil = 0;
+    }
+
+    private void restore(boolean forward) {
+        PanoramaSettings previous = history.step(forward);
+        if (previous == null) return;
+        boolean resume = playButton.playing || !canPlay();
+        settings = previous;
+        lastIdle = null;
+        failed = false;
+        savedUntil = fadeUntil = 0;
+        rewind();
+        playButton.playing = resume && canPlay();
+        rebuild = true;
     }
 
     private void toolControls(int y) {
@@ -328,7 +388,18 @@ final class PanoramaPreview extends GuiScreen {
 
     @Override
     protected void keyTyped(char character, int key) {
-        if (editingEffects() && effects.key(character, key)) return;
+        if (!inspecting && isCtrlKeyDown() && (key == Keyboard.KEY_Z || key == Keyboard.KEY_Y)) {
+            if (!Mouse.isButtonDown(0)) {
+                history.record(settings);
+                restore(key == Keyboard.KEY_Y || isShiftKeyDown());
+                if (rebuild) controls();
+            }
+            return;
+        }
+        if (editingEffects() && effects.key(character, key)) {
+            history.record(settings);
+            return;
+        }
         if (key == Keyboard.KEY_ESCAPE) {
             if (editingEffects() && effects.back()) {
                 controls();
@@ -364,6 +435,10 @@ final class PanoramaPreview extends GuiScreen {
             return;
         }
         switch (button.id) {
+            case UNDO:
+            case REDO:
+                restore(button.id == REDO);
+                break;
             case RESET_SWAY:
                 settings.idle = new IdleCamera.Options();
                 idle.reset();
@@ -391,10 +466,14 @@ final class PanoramaPreview extends GuiScreen {
                 keepPreview = true;
                 mc.displayGuiScreen(new PanoramaExport(this, name));
                 break;
+            case SAVE:
             case APPLY:
-                if (settings.differsFrom(MenuPanorama.preview.settings)
-                    && !MenuPanorama.preview.saveSettings(settings)) {
-                    failed = true;
+                failed = settings.differsFrom(MenuPanorama.preview.settings)
+                    && !MenuPanorama.preview.saveSettings(settings);
+                if (failed) return;
+                if (parent instanceof PanoramaGallery) ((PanoramaGallery) parent).invalidate(name);
+                if (button.id == SAVE) {
+                    savedUntil = Minecraft.getSystemTime() + 1400;
                     return;
                 }
                 MenuPanorama.applyPreview();
@@ -480,6 +559,7 @@ final class PanoramaPreview extends GuiScreen {
 
     @Override
     protected void mouseClicked(int x, int y, int button) {
+        if (!inspecting) history.record(settings);
         if (editingEffects() && effects.focus(this, x, y, button)) {
             controls();
             return;
@@ -510,6 +590,7 @@ final class PanoramaPreview extends GuiScreen {
             dragging = false;
         }
         super.mouseMovedOrUp(x, y, button);
+        if (!inspecting && button >= 0) history.record(settings);
     }
 
     // GUI drag callbacks run at tick rate and round to scaled GUI pixels.
@@ -558,6 +639,7 @@ final class PanoramaPreview extends GuiScreen {
         super.handleMouseInput();
         int wheel = Mouse.getEventDWheel();
         if (wheel == 0) return;
+        if (!inspecting && !Mouse.isButtonDown(0)) history.record(settings);
         int x = Mouse.getEventX() * width / mc.displayWidth;
         int y = height - Mouse.getEventY() * height / mc.displayHeight - 1;
         if (!inspecting) {
@@ -629,6 +711,9 @@ final class PanoramaPreview extends GuiScreen {
             drawCenteredString(fontRendererObj, text("hint", Math.round(fov)), width / 2, height - 39, 0xFFFFFF);
         } else {
             panel.draw(mc, width, height);
+            // A continuous drag is a single change. Also catch edits returned by the colour picker.
+            if (!Mouse.isButtonDown(0) && !dragging) history.record(settings);
+            updateTools();
             if (failed) drawCenteredString(fontRendererObj, text("failed"), width / 2, height - 43, 0xFF5555);
         }
         if (editingEffects()) effects.draw();
@@ -639,6 +724,14 @@ final class PanoramaPreview extends GuiScreen {
             GuiButton button = controlAt(mouseX, mouseY);
             String hint = editingEffects() ? effects.hint(button, mouseX, mouseY) : null;
             if (hint != null) drawCreativeTabHoveringText(hint, mouseX, mouseY);
+            else if (button == undo) drawCreativeTabHoveringText(text("undo"), mouseX, mouseY);
+            else if (button == redo) drawCreativeTabHoveringText(text("redo"), mouseX, mouseY);
+            else if (button != null && button.id == DEFAULTS)
+                drawCreativeTabHoveringText(text("defaults"), mouseX, mouseY);
+            else if (button == save) drawCreativeTabHoveringText(
+                text(Minecraft.getSystemTime() < savedUntil ? "saved" : "save"),
+                mouseX,
+                mouseY);
             else if (button != null && button.id == EXPORT) {
                 drawHoveringText(
                     Arrays.asList(PanoramaFiles.displayName(name), text("details", MenuPanorama.preview.faceSize)),

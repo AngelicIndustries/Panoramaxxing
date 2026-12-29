@@ -15,7 +15,7 @@ import org.apache.logging.log4j.LogManager;
 /** Per-panorama overrides. Missing values follow the menu configuration. */
 final class PanoramaSettings {
 
-    private static final String FILE = "frame.properties";
+    static final String FILE = "frame.properties";
     PanoramaFrame frame;
     PanoramaBlur blur;
     PanoramaColour colour;
@@ -48,15 +48,21 @@ final class PanoramaSettings {
     }
 
     boolean differsFrom(PanoramaSettings saved) {
-        return frame != saved.frame || blur != saved.blur
-            || colour != saved.colour
-            || gradient != saved.gradient
+        // Called every frame by the editor. Compare values without serialising the draft.
+        return (frame != saved.frame && (frame == null || saved.frame == null
+            || frame.yaw != saved.frame.yaw
+            || frame.pitch != saved.frame.pitch
+            || frame.fov != saved.frame.fov))
+            || (blur != saved.blur && (blur == null || saved.blur == null
+                || blur.type != saved.blur.type
+                || blur.strength != saved.blur.strength))
+            || (colour != saved.colour && (colour == null || saved.colour == null
+                || colour.filter != saved.colour.filter
+                || colour.strength != saved.colour.strength))
+            || !Objects.equals(gradient, saved.gradient)
             || legacyGradient != saved.legacyGradient
-            || !style().json()
-                .equals(
-                    saved.style()
-                        .json())
-            || !Objects.equals(idle == null ? null : idle.json(), saved.idle == null ? null : saved.idle.json())
+            || (legacy != saved.legacy && (legacy == null || !legacy.matches(saved.legacy)))
+            || (idle != saved.idle && (idle == null || !idle.matches(saved.idle)))
             || !Objects.equals(speed, saved.speed);
     }
 

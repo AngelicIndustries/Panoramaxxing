@@ -43,6 +43,10 @@ public final class IdleCamera {
             if (value >= setting.min && value <= setting.max) values[setting.ordinal()] = value;
         }
 
+        boolean matches(Options other) {
+            return other != null && java.util.Arrays.equals(values, other.values);
+        }
+
         JsonObject json() {
             JsonObject result = new JsonObject();
             for (Setting setting : Setting.values()) result.addProperty(setting.key, get(setting));

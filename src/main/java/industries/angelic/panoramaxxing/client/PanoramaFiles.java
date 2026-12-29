@@ -2,7 +2,9 @@ package industries.angelic.panoramaxxing.client;
 
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.nio.file.DirectoryNotEmptyException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -66,15 +68,34 @@ final class PanoramaFiles {
         }
     }
 
+    static void delete(Path directory) throws IOException {
+        if (!Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) throw new IOException("Invalid panorama folder");
+        // Never recursively delete the directory. Players may keep other files beside the faces.
+        for (int i = 0; i < 6; i++) Files.deleteIfExists(directory.resolve("panorama_" + i + ".png"));
+        Files.deleteIfExists(directory.resolve(CaptureVignette.FILE));
+        Files.deleteIfExists(directory.resolve(PanoramaSettings.FILE));
+        Files.deleteIfExists(directory.resolve(Favourites.MARKER));
+        try {
+            Files.delete(directory);
+        } catch (DirectoryNotEmptyException ignored) {
+            // Leave unrelated files alone.
+        }
+    }
+
+    static Path destination(Path root, String base) {
+        Path destination = root.resolve(base);
+        for (int i = 2; Files.exists(destination); i++) {
+            destination = root.resolve(base + "_" + i);
+        }
+        return destination;
+    }
+
     static Path save(Path root, String name, int size, CubeCapture capture, Writer writer) throws IOException {
         int[][] faces = capture.faces;
         Files.createDirectories(root);
         String base = name.isEmpty() ? timestamp() : name;
         if (!validName(base)) throw new IOException("Invalid capture name");
-        Path destination = root.resolve(base);
-        for (int i = 2; Files.exists(destination); i++) {
-            destination = root.resolve(base + "_" + i);
-        }
+        Path destination = destination(root, base);
         // Publish all six files together. A failed write must not leave a partial panorama.
         Path stage = Files.createTempDirectory(root, ".capture-");
         try {

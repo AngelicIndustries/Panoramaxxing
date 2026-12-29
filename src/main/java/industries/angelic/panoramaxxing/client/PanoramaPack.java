@@ -84,7 +84,7 @@ public final class PanoramaPack {
         return value.getAsBoolean();
     }
 
-    private static PanoramaPack read(InputStream input) {
+    static PanoramaPack read(InputStream input) {
         JsonObject root = new JsonParser()
             .parse(new InputStreamReader(ByteStreams.limit(input, 16384), StandardCharsets.UTF_8))
             .getAsJsonObject();

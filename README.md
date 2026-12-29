@@ -85,9 +85,35 @@ green border. The mouse wheel scrolls smoothly by half a row per notch. Drag the
 to move directly to a position. Click a thumbnail to review it.
 **Back** or **Esc** from review returns to the same position in the gallery.
 
+Click the star on a thumbnail to add or remove a favourite. The star beside the gear
+switches between all panoramas and favourites. **Shuffle on start** is off by default.
+Turn it on to start Minecraft with a random favourite. It skips the current panorama
+when another favourite is available. An empty favourites list keeps your current choice.
+You can also toggle this under **Mods > Panoramaxxing > Config**.
+
+The trash can in the upper left of each tile asks for confirmation before deleting
+the local panorama. Deleting the active panorama restores the default menu.
+Deleting a panorama also clears its dimension assignments. Source packs stay intact.
+
 With a compatible **Scrolling Extras** build enabled, the gallery uses its wheel step
 multiplier, duration and easing. Dragging the scrollbar still follows the pointer directly.
 Without the mod or with it disabled, the gallery uses its built-in wheel animation.
+
+### Edit a resource pack panorama
+
+1. Open **Panorama Gallery > Import...**. Installed resource pack ZIPs and folders
+   appear even when disabled. Use **Pick File** to open a ZIP from elsewhere.
+2. Select a pack to preview its panorama in the background. Edit the suggested
+   local name if needed, then click **Import** to open the full-size copy in Review.
+3. Adjust the view and effects. Click the floppy disk to **Save** the local copy
+   without switching panoramas. **Set as Panorama** saves and applies it.
+   **Export** writes a separate resource pack with the edited view.
+
+The source stays untouched. Copies live in `panoramas/` and get a numbered suffix
+if the name is taken. Each pack needs six equal square PNGs up to 2048 pixels wide
+at `assets/minecraft/textures/gui/title/background/panorama_0.png` through
+`panorama_5.png`. Panoramaxxing also imports its optional camera, motion, effects and
+vignette from the same pack. Stars and the startup preference stay local.
 
 ## Preview
 
@@ -117,9 +143,14 @@ returns to the last view you set by hand.
   slider. Use **< Effects** or Esc to return from a detail panel.
 * Scroll over a slider for fine adjustments. Right-click a control to reset its group.
 * Hover over **Export** for the name and resolution.
-* **Set as Panorama** applies the shot and saves overrides in
-  `panoramas/<name>/frame.properties`. Playback keeps the opening angle.
-* **Reset all** followed by **Set as Panorama** clears this shot's overrides.
+* **Save** writes edits to `panoramas/<name>/frame.properties` and keeps Review
+  open. If that panorama is already active, the menu picks up the saved edits.
+* **Set as Panorama** saves the edits and selects this shot for the menu.
+* **Undo** (Ctrl+Z) and **Redo** (Ctrl+Y or Ctrl+Shift+Z) work across Camera,
+  Motion and Effects. A slider drag counts as one edit. The last 100 edits are
+  available until you leave Review, including edits made before saving.
+* The Forge reset icon resets all settings. **Save** clears this shot's overrides
+  after a reset. You can undo a reset like any other edit.
 * **Back** or **Esc** from Review discards pending edits.
 
 Unchanged settings follow your Forge config. Static menus disable Play. Image-only
@@ -220,6 +251,12 @@ Use JDK 25 and run `VERSION=0.0.1 ./gradlew build`. The mod JAR is in `build/lib
 
 Angelic Industries. The cross and settings button come from [Vintage Resourcify](https://github.com/AngelicIndustries/VintageResourcify)
 (settings art from Waystones-X and BetterWaystonesMenu by Loxoz). The pixel spinner comes from [Wawel Auth](https://github.com/AngelicIndustries/WawelAuth).
+
+The star textures come from [Cherished Worlds Legacy](https://github.com/AngelicIndustries/CherishedWorldsLegacy), the Angelic Industries backport of Cherished Worlds by Illusive Soulworks (LGPL-3.0-or-later).
+
+The file picker icon is by DarkBumus from Vintage Resourcify. Save, the undo and redo arrows and the trash can use
+the unmodified [Carbon Config](https://github.com/Carbon-Config-Project/CarbonConfig)
+icon sheet by Meduris and Speiger (Apache-2.0).
 
 ## License
 

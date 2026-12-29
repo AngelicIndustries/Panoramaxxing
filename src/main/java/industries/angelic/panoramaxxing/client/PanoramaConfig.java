@@ -24,7 +24,7 @@ public final class PanoramaConfig {
     private static final int DEFAULT_PITCH = 15;
     private static final int DEFAULT_FOV = 70;
     private static Configuration config;
-    private static Property selected;
+    private static Property selected, shuffle;
 
     static PanoramaColour colour = PanoramaColour.OFF;
     static PanoramaBlur blur = PanoramaBlur.DEFAULT;
@@ -76,6 +76,7 @@ public final class PanoramaConfig {
                     "fluxLoadingPanorama",
                     "dimensionPanoramas",
                     "menuPanorama",
+                    "shuffleFavourites",
                     "hideSelfInFreecam")));
         sync();
         PanoramaGradient.connectAngelLib();
@@ -99,6 +100,15 @@ public final class PanoramaConfig {
         if (wasVisible != showGalleryButton) MenuLayout.invalidateControls();
     }
 
+    static boolean shuffleEnabled() {
+        return shuffle != null && shuffle.getBoolean(false);
+    }
+
+    static void toggleShuffle() {
+        shuffle.setValue(!shuffleEnabled());
+        config.save();
+    }
+
     static String selection() {
         return selected == null ? MenuPanorama.DEFAULT : selected.getString();
     }
@@ -116,6 +126,12 @@ public final class PanoramaConfig {
                 MenuPanorama.DEFAULT,
                 "Choose a saved capture. Default restores the resource pack or Custom Main Menu scene.")
             .setLanguageKey(PREFIX + "menuPanorama");
+        shuffle = config.get(
+            CATEGORY,
+            "shuffleFavourites",
+            false,
+            "Choose a different favourite panorama when Minecraft starts. With no favourites, keep the current panorama.")
+            .setLanguageKey(PREFIX + "shuffleFavourites");
         showGalleryButton = config.getBoolean(
             "showGalleryButton",
             CATEGORY,
@@ -224,6 +240,24 @@ public final class PanoramaConfig {
 
     public static String dimensionPanorama(int dimension) {
         return dimensions.get(dimension);
+    }
+
+    static void forget(String name) {
+        if (name.equals(selection())) selected.setValue(MenuPanorama.DEFAULT);
+        Property property = config.getCategory(CATEGORY)
+            .get("dimensionPanoramas");
+        String[] mappings = property.getStringList();
+        String[] remaining = Arrays.stream(mappings)
+            .filter(
+                line -> line.indexOf('=') < 1 || !line.substring(line.indexOf('=') + 1)
+                    .trim()
+                    .equals(name))
+            .toArray(String[]::new);
+        if (remaining.length != mappings.length) {
+            property.setValues(remaining);
+            readDimensions();
+        }
+        if (config.hasChanged()) config.save();
     }
 
     private static void readDimensions() {
