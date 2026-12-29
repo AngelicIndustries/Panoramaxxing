@@ -2,6 +2,7 @@ package industries.angelic.panoramaxxing.client;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.shader.Framebuffer;
 
@@ -12,7 +13,7 @@ import org.lwjgl.opengl.GLContext;
 
 import industries.angelic.panoramaxxing.mixins.early.minecraft.AccessorGuiMainMenu;
 
-/** Render the last menu's skybox into FluxLoading's texture without drawing over the world behind the fade. */
+/** Render the menu or destination skybox into FluxLoading's texture without drawing over the world behind the fade. */
 public final class LoadingPanorama {
 
     private static GuiScreen menu;
@@ -21,6 +22,9 @@ public final class LoadingPanorama {
     private static boolean drawing;
     private static Framebuffer scene;
     private static int target;
+    private static boolean dimension;
+    private static long started;
+    private static long firstHudFrame;
 
     private LoadingPanorama() {}
 
@@ -45,13 +49,33 @@ public final class LoadingPanorama {
     public static boolean canStart(Minecraft mc) {
         // A CMM reload can replace the last panorama with an image-only menu.
         if (menu instanceof CustomPanorama && menu != PanoramaRenderer.customMenu) return false;
-        return PanoramaConfig.fluxLoadingPanorama && menu != null
-            && menu.width > 0
-            && menu.height > 0
-            && mc.displayWidth > 0
-            && mc.displayHeight > 0
+        return PanoramaConfig.fluxLoadingPanorama && menu != null && menu.width > 0 && menu.height > 0 && supported(mc);
+    }
+
+    static boolean supported(Minecraft mc) {
+        return mc.displayWidth > 0 && mc.displayHeight > 0
             && OpenGlHelper.isFramebufferEnabled()
             && GLContext.getCapabilities().OpenGL30;
+    }
+
+    static boolean startDimension(Minecraft mc, int texture) {
+        if (!start(mc, texture)) return false;
+        dimension = true;
+        started = Minecraft.getSystemTime();
+        firstHudFrame = 0;
+        return true;
+    }
+
+    // Empty dimensions may never report a built chunk. Only count time once the destination is playable.
+    public static boolean dimensionWaitExpired() {
+        if (!dimension) return false;
+        long now = Minecraft.getSystemTime();
+        if (firstHudFrame == 0) firstHudFrame = now;
+        return now - firstHudFrame >= 5000;
+    }
+
+    static boolean drawingDimension() {
+        return drawing && dimension;
     }
 
     public static boolean start(Minecraft mc, int texture) {
@@ -112,19 +136,26 @@ public final class LoadingPanorama {
             GL11.glDisable(GL11.GL_FOG);
             GL11.glMatrixMode(GL11.GL_PROJECTION);
             GL11.glLoadIdentity();
-            GL11.glOrtho(0, menu.width, menu.height, 0, -1, 1);
+            ScaledResolution resolution = dimension ? new ScaledResolution(mc, mc.displayWidth, mc.displayHeight)
+                : null;
+            int width = dimension ? resolution.getScaledWidth() : menu.width;
+            int height = dimension ? resolution.getScaledHeight() : menu.height;
+            GL11.glOrtho(0, width, height, 0, -1, 1);
             GL11.glMatrixMode(GL11.GL_MODELVIEW);
             GL11.glLoadIdentity();
-            float ticks = partialTicks + (Minecraft.getSystemTime() - lastFrame) / 50f;
-            if (menu instanceof CustomPanorama) {
-                ((CustomPanorama) menu).panoramaxxing$drawBackground(menu.width, menu.height);
+            if (dimension) {
+                PanoramaRenderer.updateCamera(width, height, (Minecraft.getSystemTime() - started) / 50f);
+                PanoramaRenderer.draw(mc, MenuPanorama::bind);
+            } else if (menu instanceof CustomPanorama) {
+                ((CustomPanorama) menu).panoramaxxing$drawBackground(width, height);
             } else {
+                float ticks = partialTicks + (Minecraft.getSystemTime() - lastFrame) / 50f;
                 ((AccessorGuiMainMenu) menu).panoramaxxing$renderSkybox(0, 0, ticks);
             }
             if (PanoramaGradient.enabled()) {
                 // Gui replaces destination alpha with the gradient's opacity. Only FluxLoading should fade the scene.
                 GL11.glColorMask(true, true, true, false);
-                PanoramaGradient.draw(menu.width, menu.height);
+                PanoramaGradient.draw(width, height);
                 GL11.glColorMask(true, true, true, true);
             }
             // The FluxLoading shader expects image rows in top-to-bottom order.
@@ -146,6 +177,11 @@ public final class LoadingPanorama {
 
     public static void close() {
         releaseBuffers();
+        if (dimension) {
+            dimension = false;
+            MenuPanorama.dimension.read(MenuPanorama.DEFAULT);
+            PanoramaRenderer.leaveWorld();
+        }
         menu = null;
     }
 

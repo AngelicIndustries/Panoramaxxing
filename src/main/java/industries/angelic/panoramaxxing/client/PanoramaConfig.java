@@ -3,6 +3,8 @@ package industries.angelic.panoramaxxing.client;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Map;
 
 import net.minecraftforge.common.config.ConfigCategory;
 import net.minecraftforge.common.config.Configuration;
@@ -28,6 +30,8 @@ public final class PanoramaConfig {
     static PanoramaBlur blur = PanoramaBlur.DEFAULT;
     public static boolean titleGradient = true;
     public static boolean fluxLoadingPanorama;
+    private static final Map<Integer, String> dimensions = new HashMap<>();
+
     public static boolean hideSelfInFreecam = true;
     static double rotationSpeed = DEFAULT_SPEED;
     static int pitch = DEFAULT_PITCH;
@@ -70,6 +74,7 @@ public final class PanoramaConfig {
                     "pitch",
                     "verticalFov",
                     "fluxLoadingPanorama",
+                    "dimensionPanoramas",
                     "menuPanorama",
                     "hideSelfInFreecam")));
         sync();
@@ -195,6 +200,7 @@ public final class PanoramaConfig {
             false,
             "Show the moving menu panorama instead of the saved screenshot when FluxLoading opens a world. Keeps save thumbnails.",
             PREFIX + "fluxLoadingPanorama");
+        readDimensions();
         hideSelfInFreecam = config.getBoolean(
             "hideSelfInFreecam",
             CATEGORY,
@@ -214,6 +220,35 @@ public final class PanoramaConfig {
         } else if (config.hasCategory(STYLE)) config.getCategory(STYLE)
             .setShowInGui(false);
         if (config.hasChanged()) config.save();
+    }
+
+    public static String dimensionPanorama(int dimension) {
+        return dimensions.get(dimension);
+    }
+
+    private static void readDimensions() {
+        String[] mappings = config.get(
+            CATEGORY,
+            "dimensionPanoramas",
+            new String[0],
+            "FluxLoading on dimension changes only. One destination ID=capture folder per line, e.g. -1=Nether. Leave empty to disable.")
+            .setLanguageKey(PREFIX + "dimensionPanoramas")
+            .getStringList();
+        dimensions.clear();
+        for (String mapping : mappings) {
+            int split = mapping.indexOf('=');
+            if (split < 1) continue;
+            String name = mapping.substring(split + 1)
+                .trim();
+            if (!PanoramaFiles.validName(name)) continue;
+            try {
+                String id = mapping.substring(0, split)
+                    .trim();
+                dimensions.put(Integer.parseInt(id), name);
+            } catch (NumberFormatException ignored) {
+                // A malformed ID must not affect other destinations.
+            }
+        }
     }
 
     private static LegacyStyle readStyle() {

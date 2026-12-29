@@ -80,8 +80,13 @@ Dates come from `panorama_0.png` so editing a shot keeps its place. The gear ope
 Panoramaxxing's Forge config. Turn off **Main menu button** to hide the painting.
 
 Each thumbnail shows the saved opening view or a crop of the front face. The active local capture has a
-green border. Use the mouse wheel or drag the scrollbar. Click a thumbnail to review it.
+green border. The mouse wheel scrolls smoothly by half a row per notch. Drag the scrollbar
+to move directly to a position. Click a thumbnail to review it.
 **Back** or **Esc** from review returns to the same position in the gallery.
+
+With a compatible **Scrolling Extras** build enabled, the gallery uses its wheel step
+multiplier, duration and easing. Dragging the scrollbar still follows the pointer directly.
+Without the mod or with it disabled, the gallery uses its built-in wheel animation.
 
 ## Preview
 
@@ -189,9 +194,15 @@ It takes precedence over AngelLib's `milkyPanorama` without changing its saved v
 Both respect the menu's animation speed, fixed panorama position and `gradient=false`.
 ClearMyBackground and FluxLoading can reuse the scene without drawing the menu controls.
 
-**FluxLoading panorama** is off by default. Turn it on to use the menu panorama with FluxLoading's fade.
+**FluxLoading panorama** is off by default. Turn it on to show the menu panorama when opening a saved world.
 World thumbnails stay unchanged. If the menu panorama or OpenGL 3.0 framebuffers are unavailable,
 FluxLoading keeps its usual background.
+
+**Dimension panoramas** works independently of the saved-world switch. In the gallery's
+gear menu, add one `dimension ID=capture folder` per line. For example, `-1=Nether` shows
+`panoramas/Nether/` when entering the Nether. FluxLoading uses the shot's saved camera and
+effects during the transition. The title selection stays unchanged. An unmapped destination
+or missing capture keeps its usual loading screen. The list starts empty.
 
 ## Dependencies
 

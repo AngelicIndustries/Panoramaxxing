@@ -7,6 +7,7 @@ panoramaxxing.config.rotationSpeed=Rotation (deg/s)
 panoramaxxing.config.pitch=Pitch (deg)
 panoramaxxing.config.verticalFov=Vertical FOV (deg)
 panoramaxxing.config.fluxLoadingPanorama=FluxLoading panorama
+panoramaxxing.config.dimensionPanoramas=Dimension panoramas
 panoramaxxing.capture.key=Capture panorama
 panoramaxxing.capture.combo=Capture panorama
 panoramaxxing.capture.usage=/panorama [512|1024|2048|cancel|gallery|preview [name]|use [name]|reset]

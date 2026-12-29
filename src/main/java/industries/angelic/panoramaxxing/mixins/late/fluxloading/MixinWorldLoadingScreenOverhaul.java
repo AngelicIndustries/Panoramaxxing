@@ -1,6 +1,7 @@
 package industries.angelic.panoramaxxing.mixins.late.fluxloading;
 
 import net.minecraft.client.Minecraft;
+import net.minecraftforge.client.event.RenderGameOverlayEvent;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -34,6 +35,16 @@ public abstract class MixinWorldLoadingScreenOverhaul {
         ci.cancel();
     }
 
+    @Inject(method = "onRenderGameOverlay", at = @At("HEAD"))
+    private void panoramaxxing$checkWait(RenderGameOverlayEvent.Post event, CallbackInfo ci) {
+        if (event.type == RenderGameOverlayEvent.ElementType.ALL && WorldLoadingScreenOverhaul.getCountingChunkLoaded()
+            && LoadingPanorama.dimensionWaitExpired()) {
+            WorldLoadingScreenOverhaul.setCountingChunkLoaded(false);
+            WorldLoadingScreenOverhaul.setFinishedLoadingChunks(true);
+            WorldLoadingScreenOverhaul.startFadeOutTimer();
+        }
+    }
+
     // FluxLoading still controls the loading text, chunk wait, shader effects and fade.
     @Inject(method = "drawOverlay(D)V", at = @At("HEAD"))
     private static void panoramaxxing$refresh(double time, CallbackInfo ci) {
@@ -57,7 +68,10 @@ public abstract class MixinWorldLoadingScreenOverhaul {
     private static void panoramaxxing$leave(boolean visible, CallbackInfo ci) {
         if (!visible && LoadingPanorama.isActive()) {
             LoadingPanorama.close();
-            WorldLoadingScreenOverhaul.updateTexture(null);
+            WorldLoadingScreenOverhaul.setCountingChunkLoaded(false);
+            WorldLoadingScreenOverhaul.resetFadeOutTimer();
+            if (texture != null) texture.dispose();
+            texture = null;
         }
     }
 }

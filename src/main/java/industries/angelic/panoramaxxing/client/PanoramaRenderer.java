@@ -38,7 +38,7 @@ public final class PanoramaRenderer {
 
     private static PanoramaSettings settings() {
         if (preview != null) return preview.settings;
-        return MenuPanorama.active() ? MenuPanorama.selectedSettings() : pack().settings;
+        return MenuPanorama.active() ? MenuPanorama.displayedSettings() : pack().settings;
     }
 
     static PanoramaBlur blur() {
@@ -49,6 +49,10 @@ public final class PanoramaRenderer {
         return !settings().useLegacyGradient() && blur().nativeBlur()
             && !settings().colour()
                 .active();
+    }
+
+    static boolean allowsGradient() {
+        return LoadingPanorama.drawingDimension() || customMenu == null || customMenu.panoramaxxing$hasGradient();
     }
 
     public static boolean gradient() {
@@ -75,7 +79,7 @@ public final class PanoramaRenderer {
     }
 
     public static void updateCamera(int width, int height, float vanillaTicks, int speed, boolean animate) {
-        MenuPanorama.prepare();
+        if (!LoadingPanorama.drawingDimension()) MenuPanorama.prepare();
         // Advance once per skybox, not once per sample of the blur pass.
         long now = System.nanoTime();
         PanoramaSettings overrides = settings();
@@ -149,8 +153,7 @@ public final class PanoramaRenderer {
 
     public static void draw(Minecraft mc, IntConsumer bindFace) {
         draw(mc, bindFace, blur(), settings().colour());
-        if (settings().useLegacyGradient() && (customMenu == null || customMenu.panoramaxxing$hasGradient()))
-            LegacyBlur.gradient(mc, settings());
+        if (settings().useLegacyGradient() && allowsGradient()) LegacyBlur.gradient(mc, settings());
     }
 
     static void draw(Minecraft mc, IntConsumer bindFace, PanoramaBlur filter, PanoramaColour colour) {

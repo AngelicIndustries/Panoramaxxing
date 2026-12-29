@@ -31,6 +31,7 @@ public final class MenuPanorama {
 
     static final String DEFAULT = "Default";
     private static MenuPanorama selected = new MenuPanorama("capture");
+    static final MenuPanorama dimension = new MenuPanorama("dimension");
     static MenuPanorama preview = new MenuPanorama("preview");
 
     private final ResourceLocation[] faces = new ResourceLocation[6];
@@ -55,8 +56,8 @@ public final class MenuPanorama {
         PanoramaConfig.select(selected.loaded);
     }
 
-    static PanoramaSettings selectedSettings() {
-        return selected.settings;
+    static PanoramaSettings displayedSettings() {
+        return displayed().settings;
     }
 
     boolean saveSettings(PanoramaSettings value) {
@@ -72,6 +73,7 @@ public final class MenuPanorama {
     }
 
     private static MenuPanorama displayed() {
+        if (LoadingPanorama.drawingDimension()) return dimension;
         return PanoramaRenderer.preview == null ? selected : preview;
     }
 
