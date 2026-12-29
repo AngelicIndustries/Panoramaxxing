@@ -25,7 +25,7 @@ With [GTNH Controlling](https://github.com/GTNewHorizons/Controlling) 2.2.4, **S
 setup and **F2** takes a screenshot. Change **Capture panorama** in Controls.
 Without combo support the key starts unbound.
 
-Watch the blue progress bar on the capture screen. Click the red cross or press **Esc** to
+Watch the blue progress bar on the capture screen. Click **Cancel** or press **Esc** to
 cancel. When saving finishes, choose **Review**, **Set as Panorama** or **Done**. The screen
 stays open until you dismiss it. The numeric commands use the same progress and result screen.
 
@@ -85,35 +85,65 @@ green border. The mouse wheel scrolls smoothly by half a row per notch. Drag the
 to move directly to a position. Click a thumbnail to review it.
 **Back** or **Esc** from review returns to the same position in the gallery.
 
-Click the star on a thumbnail to add or remove a favourite. The star beside the gear
+Click the star on a thumbnail to add or remove a favourite. The star in the gallery header
 switches between all panoramas and favourites. **Shuffle on start** is off by default.
 Turn it on to start Minecraft with a random favourite. It skips the current panorama
 when another favourite is available. An empty favourites list keeps your current choice.
 You can also toggle this under **Mods > Panoramaxxing > Config**.
 
-The trash can in the upper left of each tile asks for confirmation before deleting
-the local panorama. Deleting the active panorama restores the default menu.
-Deleting a panorama also clears its dimension assignments. Source packs stay intact.
+Click the three lines in the upper left of a tile to open its menu.
+
+- **Set as Panorama** applies the saved view and keeps the gallery open.
+- **Duplicate** previews a separate copy with the same faces, vignette and settings.
+  Keep the suggested name (`Forest (copy)`, `Forest (copy 2)`, etc.) or edit it before confirming.
+- **Delete** asks for confirmation. Deleting the active panorama restores the default
+  menu. Deleting a panorama also clears its dimension assignments. Source packs stay intact.
 
 With a compatible **Scrolling Extras** build enabled, the gallery uses its wheel step
 multiplier, duration and easing. Dragging the scrollbar still follows the pointer directly.
 Without the mod or with it disabled, the gallery uses its built-in wheel animation.
 
-### Edit a resource pack panorama
+### Import a resource pack or six PNGs
 
-1. Open **Panorama Gallery > Import...**. Installed resource pack ZIPs and folders
-   appear even when disabled. Use **Pick File** to open a ZIP from elsewhere.
-2. Select a pack to preview its panorama in the background. Edit the suggested
-   local name if needed, then click **Import** to open the full-size copy in Review.
-3. Adjust the view and effects. Click the floppy disk to **Save** the local copy
-   without switching panoramas. **Set as Panorama** saves and applies it.
-   **Export** writes a separate resource pack with the edited view.
+Click the folder between the star and the gear in **Panorama Gallery**.
+
+- **Import from Resourcepack** lists installed ZIPs and folders, including disabled packs.
+- **Import from File** opens a file picker for an external ZIP or one face of a six-PNG set.
+
+Select a scene if the pack contains several. Drag the background to look around.
+The three bottom-right buttons stay visible during the preview.
+
+- **Play** or **Pause** controls rotation.
+- **M** shows the main menu over the panorama. Its buttons highlight on hover.
+  Clicking them leaves you in the preview. Click **M** again to return.
+- The rightmost button or **F1** hides the import form. Press **Esc** to restore it.
+
+Looking around leaves the saved opening view unchanged. Edit the suggested name
+and click **Import** to return to the gallery with the new tile in view.
+Open the tile in Review to adjust the camera and effects. Click the floppy disk
+to **Save**. **Set as Panorama** saves and applies your changes.
+**Export** writes a separate resource pack.
 
 The source stays untouched. Copies live in `panoramas/` and get a numbered suffix
-if the name is taken. Each pack needs six equal square PNGs up to 2048 pixels wide
-at `assets/minecraft/textures/gui/title/background/panorama_0.png` through
+if the name is taken. All six faces must be square, the same size and at most
+8192 pixels per side. By default, Import and Duplicate preserve the original PNGs.
+For faces larger than 2048 pixels, tick **Downsample** to save a 2048px copy
+that uses less graphics memory. The checkbox resets when you choose another
+scene. Preview thumbnails and hardware texture limits do not change saved files.
+
+For loose files, select any `panorama_0.png` through `panorama_5.png` or
+`face_0.png` through `face_5.png`. The importer finds the five matching files
+in the same folder and suggests the folder name. Loose imports use your default
+camera and effects.
+
+Resource packs store their faces at `assets/minecraft/textures/gui/title/background/panorama_0.png` through
 `panorama_5.png`. Panoramaxxing also imports its optional camera, motion, effects and
 vignette from the same pack. Stars and the startup preference stay local.
+
+[Panorandom](https://github.com/Nettakrim/Panorandom#resourcepacks) named sets and nested folders
+appear as separate scenes. For [Vistas](https://github.com/TerraformersMC/Vistas/wiki/Documentation),
+each complete cubemap listed in `assets/<namespace>/panoramas.json` can be imported
+individually. Layer compositing, custom rotation, overlays and music are omitted.
 
 ## Preview
 
@@ -254,9 +284,17 @@ Angelic Industries. The cross and settings button come from [Vintage Resourcify]
 
 The star textures come from [Cherished Worlds Legacy](https://github.com/AngelicIndustries/CherishedWorldsLegacy), the Angelic Industries backport of Cherished Worlds by Illusive Soulworks (LGPL-3.0-or-later).
 
-The file picker icon is by DarkBumus from Vintage Resourcify. Save, the undo and redo arrows and the trash can use
+The file picker icon is by DarkBumus from Vintage Resourcify. Save, Undo and Redo use
 the unmodified [Carbon Config](https://github.com/Carbon-Config-Project/CarbonConfig)
 icon sheet by Meduris and Speiger (Apache-2.0).
+
+The preview toggle uses the original Iris widget sheet and button layout from
+[Angelica](https://github.com/GTNewHorizons/Angelica) 2.2.56 (LGPL-3.0).
+
+The tile menu icon comes from Packed Packs via [Vintage Packed Packs](https://github.com/JackOfNoneTrades/VintagePackedPacks)
+([MIT notice](src/main/resources/assets/panoramaxxing/third_party_licenses/packed-packs-MIT.txt)).
+The standalone M was rendered in Blockbench with Ewan Howell's Minecraft Title Generator,
+using Minecraft Ten and Cracked Old (Pixelated) by Yanuar Mohendra and ShrimpSnail.
 
 ## License
 

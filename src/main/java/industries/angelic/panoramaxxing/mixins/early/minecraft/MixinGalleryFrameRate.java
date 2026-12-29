@@ -7,7 +7,7 @@ import org.spongepowered.asm.mixin.injection.At;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 
-import industries.angelic.panoramaxxing.client.PanoramaGallery;
+import industries.angelic.panoramaxxing.client.PanoramaScroll;
 
 @Mixin(Minecraft.class)
 public abstract class MixinGalleryFrameRate {
@@ -17,8 +17,8 @@ public abstract class MixinGalleryFrameRate {
     private int panoramaxxing$scrollLimit(int menuLimit) {
         Minecraft mc = (Minecraft) (Object) this;
         if (menuLimit == 30 && mc.theWorld == null
-            && mc.currentScreen instanceof PanoramaGallery
-            && ((PanoramaGallery) mc.currentScreen).isScrollingLocally()) {
+            && mc.currentScreen instanceof PanoramaScroll
+            && ((PanoramaScroll) mc.currentScreen).isScrollingLocally()) {
             return mc.gameSettings.limitFramerate;
         }
         return menuLimit;

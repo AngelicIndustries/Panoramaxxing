@@ -37,7 +37,7 @@ final class MenuLayout {
         return vanilla();
     }
 
-    private static MenuLayout vanilla() {
+    static MenuLayout vanilla() {
         if (vanilla == null) vanilla = new GuiMainMenu();
         return new MenuLayout(vanilla, 1, 0);
     }

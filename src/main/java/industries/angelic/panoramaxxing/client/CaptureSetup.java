@@ -6,20 +6,24 @@ import net.minecraft.client.gui.GuiTextField;
 import net.minecraft.client.resources.I18n;
 
 import org.lwjgl.input.Keyboard;
+import org.lwjgl.input.Mouse;
 
 final class CaptureSetup extends GuiScreen {
 
     private static final int TAKE = 0, CANCEL = 1, REVIEW = 2, APPLY = 3;
     private static final int[] SIZES = { 512, 1024, 2048 };
+    private static final int WIDTH = 248, SETUP_HEIGHT = 178, STATUS_HEIGHT = 158;
     private final PanoramaCapture capture;
-    private final CaptureToast progress = new CaptureToast();
+    private final CaptureToast progress;
     private GuiTextField name;
     private String requested;
     private boolean finished;
-    private GuiButton take;
+    private GuiButton take, cancel;
+    private boolean leftHeld, polledCancel;
     private int size = 1024;
 
-    CaptureSetup(PanoramaCapture capture) {
+    CaptureSetup(PanoramaCapture capture, CaptureToast progress) {
+        this.progress = progress;
         this.capture = capture;
     }
 
@@ -30,30 +34,30 @@ final class CaptureSetup extends GuiScreen {
     @Override
     public void initGui() {
         if (requested != null) {
-            if (finished) resultButtons();
+            statusButtons();
             return;
         }
         Keyboard.enableRepeatEvents(true);
         int x = width / 2 - 112;
-        int y = height / 2 - 78;
+        int y = (height - SETUP_HEIGHT) / 2;
         boolean fresh = name == null;
         String previous = fresh ? PanoramaFiles.timestamp() : name.getText();
         int cursor = fresh ? previous.length() : name.getCursorPosition();
         int selection = fresh ? 0 : name.getSelectionEnd();
-        name = new GuiTextField(fontRendererObj, x + 1, y + 36, 222, 18);
+        name = new GuiTextField(fontRendererObj, x + 1, y + 56, 222, 18);
         name.setMaxStringLength(32);
         name.setText(previous);
         name.setFocused(true);
         name.setCursorPosition(cursor);
         name.setSelectionPos(selection);
         for (int i = 0; i < SIZES.length; i++) {
-            GuiButton choice = new GuiButton(SIZES[i], x + 76 * i, y + 92, 72, 20, Integer.toString(SIZES[i]));
+            GuiButton choice = new GuiButton(SIZES[i], x + 76 * i, y + 108, 72, 20, Integer.toString(SIZES[i]));
             choice.enabled = SIZES[i] != size;
             buttonList.add(choice);
         }
-        take = new GuiButton(TAKE, x, y + 134, 110, 20, text("capture"));
+        take = new GuiButton(TAKE, x, y + 148, 110, 20, text("capture"));
         buttonList.add(take);
-        buttonList.add(new GuiButton(CANCEL, x + 114, y + 134, 110, 20, I18n.format("gui.cancel")));
+        buttonList.add(new GuiButton(CANCEL, x + 114, y + 148, 110, 20, I18n.format("gui.cancel")));
         validateName();
     }
 
@@ -67,35 +71,39 @@ final class CaptureSetup extends GuiScreen {
         String value = name.getText()
             .trim();
         if (value.isEmpty()) value = PanoramaFiles.timestamp();
-        if (!capture.request(this, progress, resolution, value)) return;
+        if (!capture.request(this, resolution, value)) return;
         requested = value;
+        leftHeld = Mouse.isButtonDown(0);
         size = resolution;
         Keyboard.enableRepeatEvents(false);
-        buttonList.clear();
+        statusButtons();
     }
 
-    private void resultButtons() {
-        int x = width / 2 - 112, y = height / 2 + 38;
+    private void statusButtons() {
+        buttonList.clear();
+        int x = width / 2 - 112, y = (height - STATUS_HEIGHT) / 2;
         if (progress.saved() != null) {
-            buttonList.add(new GuiButton(REVIEW, x, y, 92, 20, text("review")));
-            buttonList.add(new GuiButton(APPLY, x + 96, y, 128, 20, I18n.format("panoramaxxing.preview.apply")));
-            y += 24;
+            buttonList.add(new GuiButton(REVIEW, x, y + 104, 92, 20, text("review")));
+            buttonList.add(new GuiButton(APPLY, x + 96, y + 104, 128, 20, I18n.format("panoramaxxing.preview.apply")));
         }
-        buttonList.add(new GuiButton(CANCEL, x, y, 224, 20, I18n.format("gui.done")));
+        String label = I18n.format(progress.busy() ? "gui.cancel" : "gui.done");
+        cancel = new GuiButton(CANCEL, width / 2 - 75, y + 128, 150, 20, label);
+        buttonList.add(cancel);
     }
 
     @Override
     protected void actionPerformed(GuiButton button) {
         if (button.id == TAKE) start(size);
-        else if (button.id == CANCEL) mc.displayGuiScreen(null);
-        else if (button.id == REVIEW) {
+        else if (button.id == CANCEL) {
+            if (progress.busy()) capture.cancel();
+            else mc.displayGuiScreen(null);
+        } else if (button.id == REVIEW) {
             String saved = progress.saved();
             if (MenuPanorama.preview.read(saved)) {
                 mc.displayGuiScreen(new PanoramaPreview(saved, mc.renderViewEntity, this));
             } else {
                 progress.finish("invalid", null);
-                buttonList.clear();
-                resultButtons();
+                statusButtons();
             }
         } else if (button.id == APPLY) {
             mc.displayGuiScreen(null);
@@ -125,23 +133,41 @@ final class CaptureSetup extends GuiScreen {
         else super.keyTyped(c, key);
     }
 
+    // During the synchronous cube render the client cannot dispatch ordinary GUI input.
+    boolean pollCancel(int mouseX, int mouseY) {
+        boolean pressed = Mouse.isButtonDown(0);
+        boolean fresh = pressed && !leftHeld;
+        leftHeld = pressed;
+        if (!fresh || !cancel.mousePressed(mc, mouseX, mouseY)) return false;
+        polledCancel = true;
+        cancel.func_146113_a(mc.getSoundHandler());
+        return true;
+    }
+
     @Override
     protected void mouseClicked(int x, int y, int button) {
         if (requested == null) name.mouseClicked(x, y, button);
-        else if (button == 0 && progress.click(capture, x, y)) {
-            if (!progress.visible()) mc.displayGuiScreen(null);
+        // Do not replay a Cancel click on the Done button after the cube render returns.
+        else if (polledCancel && button == 0) {
+            polledCancel = false;
             return;
         }
         super.mouseClicked(x, y, button);
     }
 
     @Override
+    protected void mouseMovedOrUp(int x, int y, int button) {
+        if (button == 0) leftHeld = false;
+        super.mouseMovedOrUp(x, y, button);
+    }
+
+    @Override
     public void updateScreen() {
-        progress.endInputTick();
+        polledCancel = false;
         if (requested == null) name.updateCursorCounter();
         else if (!finished && !progress.busy()) {
             finished = true;
-            resultButtons();
+            statusButtons();
         }
     }
 
@@ -153,37 +179,55 @@ final class CaptureSetup extends GuiScreen {
     @Override
     public void onGuiClosed() {
         if (progress.busy()) capture.cancel();
-        progress.releaseIcon();
         Keyboard.enableRepeatEvents(false);
+    }
+
+    private void frame(int y, int h, String title) {
+        int left = (width - WIDTH) / 2, right = left + WIDTH;
+        drawRect(left, y, right, y + h, 0x90000000);
+        drawRect(left, y, right, y + 1, 0x99AAAAAA);
+        drawRect(left, y + h - 1, right, y + h, 0x99AAAAAA);
+        drawRect(left, y + 1, left + 1, y + h - 1, 0x99AAAAAA);
+        drawRect(right - 1, y + 1, right, y + h - 1, 0x99AAAAAA);
+        drawCenteredString(fontRendererObj, title, width / 2, y + 11, 0xFFFFFF);
+    }
+
+    // Also used between faces over the last complete world frame. Redraw just the dialog.
+    void drawStatus(int mouseX, int mouseY) {
+        int x = width / 2 - 112, y = (height - STATUS_HEIGHT) / 2;
+        String saved = progress.saved();
+        frame(y, STATUS_HEIGHT, progress.label());
+        int rowY = y + (progress.busy() || saved != null ? 46 : 58);
+        drawRect(x - 1, rowY - 1, x + 33, rowY + 33, 0xFFA0A0A0);
+        drawRect(x, rowY, x + 32, rowY + 32, 0xFF000000);
+        progress.drawThumbnail(x, rowY);
+        String title = saved == null ? requested : saved;
+        drawString(fontRendererObj, fontRendererObj.trimStringToWidth(title, 182), x + 42, rowY + 5, 0xFFFFFF);
+        drawString(fontRendererObj, I18n.format("panoramaxxing.preview.details", size), x + 42, rowY + 19, 0xAAAAAA);
+        if (progress.busy()) {
+            int percent = progress.percent();
+            drawRect(x, y + 92, x + 192, y + 98, 0xFF000000);
+            drawRect(x + 1, y + 93, x + 191, y + 97, 0xFF111611);
+            drawRect(x + 1, y + 93, x + 1 + 190 * percent / 100, y + 97, 0xFF459EFF);
+            String value = percent + "%";
+            drawString(fontRendererObj, value, x + 224 - fontRendererObj.getStringWidth(value), y + 91, 0xFFFFFF);
+        }
+        super.drawScreen(mouseX, mouseY, 0);
     }
 
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
         drawDefaultBackground();
-        int x = width / 2 - 112;
-        int y = height / 2 - 78;
-        drawCenteredString(fontRendererObj, text("title"), width / 2, y, 0xFFFFFF);
-        if (requested == null) {
-            drawString(fontRendererObj, text("name"), x, y + 23, 0xFFFFFF);
-            name.drawTextBox();
-            if (!take.enabled) drawString(fontRendererObj, text("invalid"), x, y + 59, 0xFF5555);
-            drawString(fontRendererObj, text("resolution"), x, y + 80, 0xFFFFFF);
-        } else {
-            String title = progress.saved() == null ? requested : progress.saved();
-            drawCenteredString(
-                fontRendererObj,
-                fontRendererObj.trimStringToWidth(title, width - 16),
-                width / 2,
-                y + 26,
-                0xFFFFFF);
-            drawCenteredString(
-                fontRendererObj,
-                I18n.format("panoramaxxing.preview.details", size),
-                width / 2,
-                y + 40,
-                0xAAAAAA);
-            progress.drawEmbedded(width, height, mouseX, mouseY);
+        if (requested != null) {
+            drawStatus(mouseX, mouseY);
+            return;
         }
+        int x = width / 2 - 112, y = (height - SETUP_HEIGHT) / 2;
+        frame(y, SETUP_HEIGHT, text("title"));
+        drawString(fontRendererObj, text("name"), x, y + 42, 0xFFFFFF);
+        name.drawTextBox();
+        if (!take.enabled) drawString(fontRendererObj, text("invalid"), x, y + 79, 0xFF5555);
+        drawString(fontRendererObj, text("resolution"), x, y + 95, 0xFFFFFF);
         super.drawScreen(mouseX, mouseY, partialTicks);
     }
 }

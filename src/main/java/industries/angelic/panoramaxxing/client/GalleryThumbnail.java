@@ -54,7 +54,7 @@ final class GalleryThumbnail {
             try {
                 reader.setInput(input, true, true);
                 int width = reader.getWidth(0);
-                if (width > 2048 || width != reader.getHeight(0) || (size != 0 && width != size)) {
+                if (width > ImportImages.MAX_SIZE || width != reader.getHeight(0) || (size != 0 && width != size)) {
                     throw new IOException("Invalid face " + index);
                 }
                 size = width;

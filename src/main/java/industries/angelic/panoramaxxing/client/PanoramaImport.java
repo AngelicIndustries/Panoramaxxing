@@ -1,10 +1,8 @@
 package industries.angelic.panoramaxxing.client;
 
 import java.io.File;
-import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -15,11 +13,7 @@ import java.util.concurrent.Future;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiButton;
-import net.minecraft.client.gui.GuiScreen;
-import net.minecraft.client.gui.GuiSlot;
 import net.minecraft.client.gui.GuiTextField;
-import net.minecraft.client.gui.ScaledResolution;
-import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.texture.TextureUtil;
 import net.minecraft.client.resources.I18n;
 
@@ -27,10 +21,14 @@ import org.apache.logging.log4j.LogManager;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.opengl.GL11;
 
-final class PanoramaImport extends GuiScreen {
+import cpw.mods.fml.client.config.GuiCheckBox;
+
+final class PanoramaImport extends PanoramaScroll {
 
     private static final int TOP = 32, FOOTER = 78;
     private final PanoramaGallery gallery;
+    private final File source;
+    private final boolean duplicate;
     private final Path root = MenuPanorama.root()
         .toPath();
     private final ExecutorService worker = Executors.newSingleThreadExecutor(task -> {
@@ -39,64 +37,130 @@ final class PanoramaImport extends GuiScreen {
         return thread;
     });
     private Future<List<PackImporter.Entry>> scan;
-    private Future<PackImporter.Entry> pick;
-    private Future<PackImporter.Result> preview, copy;
+    private Future<PackImporter.Result> preview;
+    private Future<String> copy;
     private final List<PackImporter.Entry> packs = new ArrayList<>();
     private final Map<PackImporter.Entry, Integer> icons = new HashMap<>();
-    private PackList list;
+    private static final int ROW = 40;
     private PanoramaPreview background;
-    private int selected = -1, panel;
+    private int selected = -1, panel, half;
     private GuiTextField name;
-    private GuiButton create, back, browse;
+    private GuiButton create, back, menu;
+    private GuiCheckBox downsample;
+    private final PlaybackButton play = new PlaybackButton(2);
+    private PreviewVisibilityButton visibility;
     private String error;
+    private boolean hidden, showMenu, panning, paused;
+    private int lastX, lastY;
 
-    PanoramaImport(PanoramaGallery gallery) {
-        this.gallery = gallery;
+    // A null source browses the installed resource packs. Otherwise inspect just the chosen file.
+    PanoramaImport(PanoramaGallery gallery, File source) {
+        this(gallery, source, false);
     }
 
-    private static String text(String key) {
-        return I18n.format("panoramaxxing.import." + key);
+    static PanoramaImport duplicate(PanoramaGallery gallery, String name) {
+        return new PanoramaImport(gallery, new File(MenuPanorama.root(), name), true);
+    }
+
+    private PanoramaImport(PanoramaGallery gallery, File source, boolean duplicate) {
+        this.duplicate = duplicate;
+        this.gallery = gallery;
+        this.source = source;
+        play.pauseIcon = true;
+    }
+
+    private static String text(String key, Object... args) {
+        return I18n.format("panoramaxxing.import." + key, args);
+    }
+
+    private boolean listVisible() {
+        return source == null || packs.size() > 1;
+    }
+
+    private boolean retryFile() {
+        return !duplicate && source != null && error != null && background == null && packs.size() <= 1;
     }
 
     @Override
     public void initGui() {
-        if (list == null) {
+        if (scan == null && packs.isEmpty() && error == null) {
             File folder = mc.getResourcePackRepository()
                 .getDirResourcepacks();
-            scan = worker.submit(() -> PackImporter.scan(folder));
+            scan = worker.submit(() -> {
+                if (duplicate) return PackImporter.local(source);
+                return source == null ? PackImporter.scan(folder) : PackImporter.inspectAll(source);
+            });
         }
         Keyboard.enableRepeatEvents(true);
-        panel = Math.min(224, Math.max(176, width / 2)) & ~1;
-        list = new PackList();
-        if (selected >= 0) list.scrollBy(Math.max(0, selected * 40 - (height - TOP - FOOTER) / 2 + 20));
-        if (background != null) background = PanoramaPreview.background(mc, width, height);
+        panning = false;
+        panel = Math.min(224, Math.max(164, width / 2)) & ~1;
+        layoutPacks();
+        if (background != null) background.resizeBackground(width, height);
+        int mid = width / 2;
+        visibility = new PreviewVisibilityButton(3, width, height);
+        // At the minimum GUI width there are exactly 60 pixels beside Quit Game.
+        int stride = width < 334 ? 20 : 22;
+        visibility.xPosition = Math.max(visibility.xPosition, Math.min(width - stride, mid + 112 + 50));
+        menu = new IconButton(4, visibility.xPosition - stride, visibility.yPosition, IconButton.Icon.MENU);
+        play.xPosition = menu.xPosition - stride;
+        play.yPosition = visibility.yPosition;
+        half = Math.min(112, play.xPosition - mid - 5);
         String previous = name == null ? "" : name.getText();
-        name = new GuiTextField(fontRendererObj, 9, height - 56, panel - 18, 18);
+        boolean focused = name != null && name.isFocused();
+        name = new GuiTextField(fontRendererObj, mid - half + 1, height - 56, 2 * half - 2, 18);
         name.setMaxStringLength(48);
         name.setText(previous);
-        browse = new IconButton(2, panel - 28, 6, IconButton.Icon.PICK_FILE);
-        create = new GuiButton(0, 8, height - 28, panel / 2 - 10, 20, text("action"));
-        back = new GuiButton(1, panel / 2 + 2, height - 28, panel / 2 - 10, 20, I18n.format("gui.cancel"));
-        buttonList.add(browse);
+        name.setFocused(focused);
+        create = new GuiButton(0, mid - half, height - 28, half - 2, 20, text("action"));
+        back = new GuiButton(1, mid + 2, height - 28, half - 2, 20, I18n.format("gui.cancel"));
         buttonList.add(create);
         buttonList.add(back);
+        buttonList.add(play);
+        buttonList.add(menu);
+        buttonList.add(visibility);
+        sizeOption(downsample != null && downsample.isChecked());
         validate();
     }
 
+    private void sizeOption(boolean checked) {
+        if (downsample != null) buttonList.remove(downsample);
+        downsample = null;
+        if (selected < 0) return;
+        int size = packs.get(selected).size;
+        if (size <= ImportImages.REDUCED_SIZE || size > ImportImages.MAX_SIZE) return;
+        String label = text("downsample", size, ImportImages.REDUCED_SIZE);
+        downsample = new GuiCheckBox(5, 0, height - 72, label, checked);
+        downsample.xPosition = width / 2 + half - downsample.width;
+        buttonList.add(downsample);
+    }
+
     private void choose(int index) {
-        if (selected == index || copy != null || pick != null) return;
+        if ((selected == index && error == null) || copy != null || hidden || panning) return;
         if (preview != null) preview.cancel(true);
         preview = null;
         releasePreview();
         selected = index;
+        sizeOption(false);
         PackImporter.Entry entry = packs.get(index);
-        error = entry.size > 2048 ? "large" : null;
+        error = entry.size > ImportImages.MAX_SIZE ? text("large") : null;
         if (error == null) preview = worker.submit(() -> PackImporter.preview(entry));
-        name.setText(PackImporter.suggest(entry.file, root));
+        name.setText(duplicate ? copyName() : PackImporter.suggest(entry, root));
         name.setFocused(true);
         name.setCursorPositionEnd();
         name.setSelectionPos(0);
         validate();
+    }
+
+    private String copyName() {
+        String base = source.getName();
+        for (int i = 1;; i++) {
+            String suffix = " " + (i == 1 ? text("copySuffix") : text("numberedCopy", i));
+            String candidate = base.substring(0, Math.min(base.length(), 48 - suffix.length()))
+                .trim() + suffix;
+            if (!root.resolve(candidate)
+                .toFile()
+                .exists()) return candidate;
+        }
     }
 
     private void releasePreview() {
@@ -110,9 +174,18 @@ final class PanoramaImport extends GuiScreen {
     }
 
     private void validate() {
-        back.enabled = copy == null && pick == null;
-        browse.enabled = back.enabled && scan == null && preview == null;
-        create.enabled = back.enabled && background != null && PanoramaFiles.validName(value());
+        back.visible = create.visible = !hidden && !showMenu;
+        back.enabled = copy == null;
+        if (downsample != null) {
+            downsample.visible = create.visible && !retryFile();
+            downsample.enabled = back.enabled;
+        }
+        create.enabled = back.enabled && (retryFile() || (background != null && PanoramaFiles.validName(value())));
+        create.displayString = retryFile() ? text("chooseAgain") : duplicate ? text("duplicateAction") : text("action");
+        visibility.hidden = hidden || showMenu;
+        visibility.visible = background != null && copy == null;
+        play.visible = menu.visible = visibility.visible;
+        play.playing = background != null && background.playButton.playing;
     }
 
     @Override
@@ -122,24 +195,9 @@ final class PanoramaImport extends GuiScreen {
             if (scan != null && scan.isDone()) {
                 packs.addAll(scan.get());
                 scan = null;
+                layoutPacks();
                 if (!packs.isEmpty()) choose(0);
-                validate();
-            }
-            if (pick != null && pick.isDone()) {
-                PackImporter.Entry entry = pick.get();
-                pick = null;
-                if (entry != null) {
-                    packs.removeIf(old -> {
-                        if (!old.file.equals(entry.file)) return false;
-                        Integer texture = icons.remove(old);
-                        if (texture != null) TextureUtil.deleteTexture(texture);
-                        return true;
-                    });
-                    packs.add(0, entry);
-                    list = new PackList();
-                    selected = -1;
-                    choose(0);
-                }
+                else if (source != null) error = text("pickError");
                 validate();
             }
             if (preview != null && preview.isDone()) {
@@ -147,54 +205,63 @@ final class PanoramaImport extends GuiScreen {
                 preview = null;
                 MenuPanorama.preview.install(".import", result.faces, result.mask, result.settings);
                 background = PanoramaPreview.background(mc, width, height);
+                if (paused) background.playBackground(false);
                 validate();
             }
             if (copy != null && copy.isDone()) {
-                PackImporter.Result result = copy.get();
-                // The editor takes ownership of the full-size textures when this screen closes.
-                background = null;
-                gallery.imported(result);
+                gallery.imported(copy.get());
             }
         } catch (InterruptedException e) {
             Thread.currentThread()
                 .interrupt();
         } catch (ExecutionException e) {
-            LogManager.getLogger("Panoramaxxing")
-                .warn("Cannot import panorama", e.getCause());
-            if (pick != null) error = e.getCause() instanceof IllegalStateException ? "unavailable" : "pickError";
-            else error = scan != null ? "scanError" : "invalid";
+            if (e.getCause() instanceof PackImporter.FaceError face) error = text(face.key, face.file);
+            else {
+                LogManager.getLogger("Panoramaxxing")
+                    .warn("Cannot import panorama", e.getCause());
+                error = text(scan == null ? "invalid" : source == null ? "scanError" : "pickError");
+            }
             scan = null;
-            pick = null;
-            preview = copy = null;
+            preview = null;
+            copy = null;
             validate();
         }
     }
 
+    private void toggleControls() {
+        if (!visibility.visible) return;
+        hidden = !(hidden || showMenu);
+        showMenu = false;
+        name.setFocused(false);
+        panning = false;
+        validate();
+    }
+
     @Override
     protected void actionPerformed(GuiButton button) {
-        if (!button.enabled) return;
+        if (!button.enabled || !button.visible) return;
         if (button == back) mc.displayGuiScreen(gallery);
-        else if (button == browse) {
-            String title = text("pickTitle");
-            error = null;
-            pick = worker.submit(() -> {
-                File file;
-                try {
-                    file = PackFilePicker.choose(title);
-                } catch (Exception e) {
-                    throw new IllegalStateException("Could not open the file picker", e);
-                }
-                if (file == null) return null;
-                PackImporter.Entry entry = PackImporter.inspect(file);
-                if (entry == null) throw new IOException("No panorama in " + file);
-                return entry;
-            });
+        else if (button == visibility) toggleControls();
+        else if (button == menu) {
+            showMenu = !showMenu;
+            name.setFocused(false);
+            panning = false;
+            validate();
+        } else if (button == play) {
+            paused = play.playing;
+            background.playBackground(!paused);
             validate();
         } else if (button == create) {
+            if (retryFile()) {
+                mc.displayGuiScreen(gallery);
+                gallery.pickFile();
+                return;
+            }
             String target = value();
-            File file = packs.get(selected).file;
+            PackImporter.Entry entry = packs.get(selected);
             error = null;
-            copy = worker.submit(() -> PackImporter.copy(file, root, target));
+            boolean reduce = downsample != null && downsample.isChecked();
+            copy = worker.submit(() -> PackImporter.copy(entry, root, target, reduce));
             validate();
         }
     }
@@ -202,24 +269,63 @@ final class PanoramaImport extends GuiScreen {
     @Override
     protected void keyTyped(char character, int key) {
         if (!back.enabled) return;
-        if (key == Keyboard.KEY_ESCAPE) mc.displayGuiScreen(gallery);
-        else if (selected >= 0) {
-            if (key == Keyboard.KEY_RETURN || key == Keyboard.KEY_NUMPADENTER) actionPerformed(create);
-            else if (name.textboxKeyTyped(character, key)) {
-                if (background != null) error = null;
-                validate();
-            }
+        if (key == Keyboard.KEY_F1 || ((hidden || showMenu) && key == Keyboard.KEY_ESCAPE)) toggleControls();
+        else if (hidden || showMenu) return;
+        else if (key == Keyboard.KEY_ESCAPE) mc.displayGuiScreen(gallery);
+        else if (key == Keyboard.KEY_RETURN || key == Keyboard.KEY_NUMPADENTER) actionPerformed(create);
+        else if (selected >= 0 && name.textboxKeyTyped(character, key)) {
+            if (background != null) error = null;
+            validate();
         }
+    }
+
+    private boolean overControls(int x, int y) {
+        return play.mousePressed(mc, x, y) || menu.mousePressed(mc, x, y) || visibility.mousePressed(mc, x, y);
     }
 
     @Override
     protected void mouseClicked(int x, int y, int button) {
         if (!back.enabled) return;
-        if (button == 0 && y >= TOP && y < height - FOOTER && x < panel - 8) {
-            int index = list.func_148124_c(x, y);
-            if (index >= 0) choose(index);
-        } else name.mouseClicked(x, y, button);
-        super.mouseClicked(x, y, button);
+        if (button == 0 && overControls(x, y)) {
+            super.mouseClicked(x, y, button);
+            return;
+        }
+        if (!hidden && !showMenu) {
+            if (button == 0 && listVisible() && y >= TOP + 4 && y < height - FOOTER - 4 && x < panel) {
+                if (pressScrollbar(x, y)) return;
+                int index = (int) Math.floor((y - TOP - 4 + displayedScroll) / ROW);
+                if (x >= 10 && x < panel - 10 && index >= 0 && index < packs.size()) choose(index);
+                return;
+            }
+            name.mouseClicked(x, y, button);
+            if (y < TOP || y >= height - FOOTER || listVisible() && x < panel) {
+                super.mouseClicked(x, y, button);
+                return;
+            }
+        }
+        if (button == 0 && background != null) {
+            panning = true;
+            lastX = x;
+            lastY = y;
+        }
+    }
+
+    private void pan(int x, int y) {
+        if (x == lastX && y == lastY) return;
+        background.panBackground(x - lastX, y - lastY);
+        paused = true;
+        play.playing = false;
+        lastX = x;
+        lastY = y;
+    }
+
+    @Override
+    protected void mouseMovedOrUp(int x, int y, int button) {
+        if (panning && button == 0) {
+            pan(x, y);
+            panning = false;
+        }
+        super.mouseMovedOrUp(x, y, button);
     }
 
     @Override
@@ -233,106 +339,129 @@ final class PanoramaImport extends GuiScreen {
 
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
+        if (panning) pan(mouseX, mouseY);
         if (background == null) drawDefaultBackground();
-        else background.drawBackgroundPreview();
-        drawRect(0, 0, panel, height, 0xA0000000);
-        drawString(fontRendererObj, text("title"), 9, 12, 0xFFFFFF);
-        if (!packs.isEmpty()) {
-            list.drawClipped(mouseX, mouseY, partialTicks);
-            drawString(fontRendererObj, text("name"), 8, height - 70, 0xFFFFFF);
-            name.drawTextBox();
-        } else if (scan == null) {
-            drawCenteredString(fontRendererObj, text("empty"), panel / 2, height / 2 - 22, 0xAAAAAA);
+        else {
+            boolean hover = showMenu && !overControls(mouseX, mouseY) && !panning;
+            background.drawBackgroundPreview(showMenu, hover ? mouseX : -1, hover ? mouseY : -1, partialTicks);
         }
-        String busy = scan != null ? "scanning"
-            : pick != null ? "picking" : copy != null ? "copying" : preview != null ? "loading" : null;
-        if (busy != null || error != null) {
-            int mid = panel + (width - panel) / 2;
-            if (busy != null) LoadingSpinner.draw(mid, height / 2 - 12, Minecraft.getSystemTime());
-            String status = text(busy != null ? busy : error);
-            int y = height / 2 + 4;
-            for (String line : fontRendererObj.listFormattedStringToWidth(status, width - panel - 8)) {
-                drawCenteredString(fontRendererObj, line, mid, y, busy != null ? 0xFFFFFF : 0xFF5555);
+        if (hidden || showMenu) {
+            drawControls(mouseX, mouseY, partialTicks);
+            return;
+        }
+        int mid = width / 2;
+        int bottom = height - FOOTER;
+        drawRect(0, 0, width, TOP, 0xA0000000);
+        drawRect(0, bottom, width, height, 0xA0000000);
+
+        drawCenteredString(
+            fontRendererObj,
+            text(duplicate ? "duplicateTitle" : source == null ? "packTitle" : "fileTitle"),
+            mid,
+            12,
+            0xFFFFFF);
+        if (listVisible() && !packs.isEmpty()) drawPacks(bottom);
+        drawGradientRect(0, TOP, width, TOP + 4, 0xFF000000, 0);
+        drawGradientRect(0, bottom - 4, width, bottom, 0, 0xFF000000);
+        if (selected >= 0 && !retryFile()) {
+            String label = text("name");
+            int right = mid + half;
+            if (downsample == null) {
+                String dimensions = packs.get(selected).size + "px";
+                right -= fontRendererObj.getStringWidth(dimensions);
+                drawString(fontRendererObj, dimensions, right, height - 70, 0xAAAAAA);
+            } else right = downsample.xPosition;
+            if (mid - half + fontRendererObj.getStringWidth(label) + 6 > right) label = text("shortName");
+            drawString(fontRendererObj, label, mid - half, height - 70, 0xFFFFFF);
+            name.drawTextBox();
+        }
+        String busy = scan != null ? "scanning" : copy != null ? "copying" : preview != null ? "loading" : null;
+        if (busy != null || error != null || packs.isEmpty()) {
+            int left = listVisible() && !packs.isEmpty() ? panel : 0;
+            int centre = (width + left) / 2;
+            int y = (TOP + bottom) / 2;
+            if (busy != null) LoadingSpinner.draw(centre, y - 12, Minecraft.getSystemTime());
+            String message = busy != null ? text(busy) : error != null ? error : text("empty");
+            for (String line : fontRendererObj.listFormattedStringToWidth(message, width - left - 12)) {
+                drawCenteredString(fontRendererObj, line, centre, y + 4, error == null ? 0xFFFFFF : 0xFF5555);
                 y += 10;
             }
         }
-        super.drawScreen(mouseX, mouseY, partialTicks);
-        if (browse.func_146115_a())
-            drawHoveringText(Collections.singletonList(text("pick")), mouseX, mouseY, fontRendererObj);
+        drawControls(mouseX, mouseY, partialTicks);
     }
 
-    private final class PackList extends GuiSlot {
+    private void drawControls(int mouseX, int mouseY, float partialTicks) {
+        super.drawScreen(mouseX, mouseY, partialTicks);
+        if (menu.visible && menu.func_146115_a())
+            drawCreativeTabHoveringText(text(showMenu ? "hideMenu" : "showMenu"), mouseX, mouseY);
+        if (play.visible && play.contains(mouseX, mouseY))
+            drawCreativeTabHoveringText(PanoramaPreview.text(play.playing ? "pause" : "play"), mouseX, mouseY);
+    }
 
-        PackList() {
-            super(
-                PanoramaImport.this.mc,
-                PanoramaImport.this.panel,
-                PanoramaImport.this.height,
-                TOP,
-                PanoramaImport.this.height - FOOTER,
-                40);
-        }
+    private void layoutPacks() {
+        int viewport = height - TOP - FOOTER - 8;
+        layoutScroll(TOP + 4, viewport, panel - 8, packs.size() * ROW, ROW, selected * ROW - (viewport - ROW) / 2);
+    }
 
-        void drawClipped(int x, int y, float partialTicks) {
-            int scale = new ScaledResolution(mc, mc.displayWidth, mc.displayHeight).getScaleFactor();
-            GL11.glPushAttrib(GL11.GL_SCISSOR_BIT);
-            try {
-                GL11.glEnable(GL11.GL_SCISSOR_TEST);
-                GL11.glScissor(
-                    0,
-                    mc.displayHeight - (height - FOOTER) * scale,
-                    panel * scale,
-                    (height - FOOTER - TOP) * scale);
-                drawScreen(x, y, partialTicks);
-            } finally {
-                GL11.glPopAttrib();
+    @Override
+    boolean allowWheel() {
+        return !hidden && !showMenu && !panning && copy == null && listVisible();
+    }
+
+    // GuiSlot also draws its own header and footer inside the preview, especially with ClearMyBackground.
+    private void drawPacks(int bottom) {
+        advanceScroll();
+        drawRect(0, TOP, panel - 8, bottom, 0x80000000);
+        GL11.glPushMatrix();
+        GL11.glRotatef(-90, 0, 0, 1);
+        drawGradientRect(-bottom, panel - 8, -TOP, panel + 32, 0x80000000, 0);
+        GL11.glPopMatrix();
+
+        int first = Math.max(0, (int) displayedScroll / ROW);
+        int end = Math.min(packs.size(), (int) Math.ceil((displayedScroll + visibleHeight) / ROW));
+        GL11.glPushMatrix();
+        GL11.glPushAttrib(GL11.GL_SCISSOR_BIT);
+        try {
+            GL11.glEnable(GL11.GL_SCISSOR_TEST);
+            GL11.glScissor(0, mc.displayHeight - (bottom - 4) * scale, panel * scale, visibleHeight * scale);
+            GL11.glTranslated(0, -displayedScroll, 0);
+            for (int i = first; i < end; i++) {
+                int y = TOP + 4 + ROW * i;
+                if (i == selected) {
+                    drawRect(10, y, panel - 10, y + ROW, 0xFF808080);
+                    drawRect(11, y + 1, panel - 11, y + ROW - 1, 0xFF000000);
+                }
+                drawPack(i, 12, y + 2);
             }
+        } finally {
+            GL11.glPopAttrib();
+            GL11.glPopMatrix();
         }
+        if (maxScroll > 0) drawScrollbar();
+    }
 
-        @Override
-        public int getListWidth() {
-            return panel - 22;
-        }
-
-        @Override
-        protected int getScrollBarX() {
-            return panel - 8;
-        }
-
-        @Override
-        protected int getSize() {
-            return packs.size();
-        }
-
-        @Override
-        protected void elementClicked(int index, boolean twice, int x, int y) {
-            choose(index);
-        }
-
-        @Override
-        protected boolean isSelected(int index) {
-            return index == selected;
-        }
-
-        @Override
-        protected void drawBackground() {}
-
-        @Override
-        protected void drawContainerBackground(Tessellator tessellator) {}
-
-        @Override
-        protected void drawSlot(int index, int x, int y, int h, Tessellator tessellator, int mx, int my) {
-            PackImporter.Entry entry = packs.get(index);
-            int texture = icons.computeIfAbsent(
-                entry,
-                pack -> TextureUtil.uploadTextureImageAllocate(TextureUtil.glGenTextures(), pack.icon, true, true));
-            GL11.glColor4f(1, 1, 1, 1);
-            GL11.glBindTexture(GL11.GL_TEXTURE_2D, texture);
-            func_146110_a(x, y + 2, 0, 0, 32, 32, 32, 32);
-            String label = fontRendererObj.trimStringToWidth(entry.file.getName(), getListWidth() - 44);
-            drawString(fontRendererObj, label, x + 37, y + 8, 0xFFFFFF);
+    private void drawPack(int index, int x, int y) {
+        PackImporter.Entry entry = packs.get(index);
+        int texture = icons.computeIfAbsent(
+            entry,
+            pack -> TextureUtil.uploadTextureImageAllocate(TextureUtil.glGenTextures(), pack.icon, true, true));
+        GL11.glColor4f(1, 1, 1, 1);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, texture);
+        func_146110_a(x, y + 2, 0, 0, 32, 32, 32, 32);
+        String label = fontRendererObj.trimStringToWidth(entry.label(), panel - 66);
+        drawString(fontRendererObj, label, x + 37, y + 8, 0xFFFFFF);
+        String details;
+        if (entry.loose()) {
+            String pattern = entry.face(0)
+                .replace("0.", "*.");
+            details = pattern + "  " + entry.size + "px";
+            if (fontRendererObj.getStringWidth(details) > panel - 66) {
+                details = pattern.substring(0, pattern.lastIndexOf('.')) + "  " + entry.size + "px";
+            }
+        } else {
             String kind = entry.file.isDirectory() ? text("folder") : "ZIP";
-            drawString(fontRendererObj, kind + "  " + entry.size + " x " + entry.size, x + 37, y + 20, 0xAAAAAA);
+            details = kind + "  " + entry.size + " x " + entry.size;
         }
+        drawString(fontRendererObj, details, x + 37, y + 20, 0xAAAAAA);
     }
 }

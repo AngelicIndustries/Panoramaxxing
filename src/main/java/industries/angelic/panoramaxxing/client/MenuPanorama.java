@@ -168,19 +168,29 @@ public final class MenuPanorama {
         }
         if (!PanoramaFiles.validName(name)) return false;
         File directory = new File(root(), name);
-        BufferedImage[] images = new BufferedImage[6];
+        // An 8192px cube would retain over a gigabyte of decoded pixels on the heap.
+        // Upload one face at a time, keeping the previous cube intact until all six succeed.
+        FaceTexture[] pending = new FaceTexture[6];
+        int[] size = new int[1];
+        int limit = Math.min(ImportImages.MAX_SIZE, GL11.glGetInteger(GL11.GL_MAX_TEXTURE_SIZE));
         try {
-            for (int i = 0; i < images.length; i++) {
-                BufferedImage image = ImageIO.read(face(directory, i));
-                if (image == null || image.getWidth() != image.getHeight()
-                    || image.getWidth() > 2048
-                    || (i > 0 && image.getWidth() != images[0].getWidth())) throw new IOException("Invalid face " + i);
-                images[i] = image;
+            if (limit <= 0) throw new IOException("No texture storage available");
+            for (int i = 0; i < pending.length; i++) {
+                BufferedImage image = ImportImages.readFile(face(directory, i).toPath(), limit, size);
+                pending[i] = new FaceTexture();
+                pending[i].upload(image);
             }
         } catch (IOException | RuntimeException e) {
+            for (FaceTexture texture : pending) {
+                if (texture != null) texture.deleteGlTexture();
+            }
             LogManager.getLogger("Panoramaxxing")
-                .warn("Cannot read panorama {}", name, e);
+                .warn("Cannot load panorama {}", name, e);
             return false;
+        }
+        for (int i = 0; i < pending.length; i++) {
+            textures[i].deleteGlTexture();
+            textures[i] = pending[i];
         }
         BufferedImage overlay = null;
         File mask = new File(directory, CaptureVignette.FILE);
@@ -196,24 +206,22 @@ public final class MenuPanorama {
                     .warn("Cannot read panorama vignette {}", mask, e);
             }
         }
-        install(name, images, overlay);
+        register(name, size[0], overlay, PanoramaSettings.read(directory));
         return true;
     }
 
-    void install(String name, BufferedImage[] images, BufferedImage overlay) {
-        install(name, images, overlay, PanoramaSettings.read(new File(root(), name)));
+    void install(String name, BufferedImage[] images, BufferedImage overlay, PanoramaSettings view) {
+        for (int i = 0; i < images.length; i++) textures[i].upload(images[i]);
+        register(name, images[0].getWidth(), overlay, view);
     }
 
-    void install(String name, BufferedImage[] images, BufferedImage overlay, PanoramaSettings view) {
+    private void register(String name, int size, BufferedImage overlay, PanoramaSettings view) {
         TextureManager manager = Minecraft.getMinecraft()
             .getTextureManager();
-        for (int i = 0; i < images.length; i++) {
-            textures[i].upload(images[i]);
-            manager.loadTexture(faces[i], textures[i]);
-        }
+        for (int i = 0; i < textures.length; i++) manager.loadTexture(faces[i], textures[i]);
         hasVignette = overlay != null;
         if (hasVignette) vignette.upload(overlay);
-        faceSize = images[0].getWidth();
+        faceSize = size;
         settings = view;
         loaded = name;
     }

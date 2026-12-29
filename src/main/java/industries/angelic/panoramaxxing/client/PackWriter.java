@@ -102,8 +102,7 @@ final class PackWriter {
     }
 
     private static void icon(File face, OutputStream output) throws IOException {
-        BufferedImage source = ImageIO.read(face);
-        if (source == null) throw new IOException("Unreadable icon source");
+        BufferedImage source = ImportImages.readFile(face.toPath(), 128, null);
         BufferedImage icon = new BufferedImage(128, 128, BufferedImage.TYPE_INT_RGB);
         Graphics2D graphics = icon.createGraphics();
         try {

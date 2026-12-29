@@ -7,6 +7,7 @@ import net.minecraft.client.gui.GuiButton;
 final class PlaybackButton extends GuiButton {
 
     boolean playing;
+    boolean pauseIcon;
 
     PlaybackButton(int id) {
         super(id, 6, 0, 20, 20, "");
@@ -18,6 +19,7 @@ final class PlaybackButton extends GuiButton {
 
     @Override
     public void drawButton(Minecraft mc, int mouseX, int mouseY) {
+        if (!visible) return;
         super.drawButton(mc, mouseX, mouseY);
         int colour = !enabled ? 0xFFA0A0A0 : contains(mouseX, mouseY) ? 0xFFFFFFA0 : 0xFFFFFFFF;
         glyph(xPosition + 1, yPosition + 1, 0xFF373737);
@@ -25,12 +27,15 @@ final class PlaybackButton extends GuiButton {
     }
 
     private void glyph(int x, int y, int colour) {
-        if (playing) {
+        if (playing && pauseIcon) {
+            drawRect(x + 5, y + 5, x + 9, y + 15, colour);
+            drawRect(x + 11, y + 5, x + 15, y + 15, colour);
+        } else if (playing) {
             drawRect(x + 6, y + 6, x + 14, y + 14, colour);
         } else {
             for (int i = 0; i < 5; i++) {
-                drawRect(x + 6, y + 5 + i, x + 8 + 2 * i, y + 6 + i, colour);
-                drawRect(x + 6, y + 14 - i, x + 8 + 2 * i, y + 15 - i, colour);
+                drawRect(x + 5, y + 5 + i, x + 7 + 2 * i, y + 6 + i, colour);
+                drawRect(x + 5, y + 14 - i, x + 7 + 2 * i, y + 15 - i, colour);
             }
         }
     }

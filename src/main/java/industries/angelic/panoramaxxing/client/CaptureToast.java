@@ -23,7 +23,7 @@ import org.lwjgl.opengl.GLContext;
 import industries.angelic.panoramaxxing.Panoramaxxing;
 import industries.angelic.panoramaxxing.mixins.early.minecraft.AccessorGuiAchievement;
 
-/** Shared achievement panel for embedded capture progress and short HUD notifications. */
+/** Capture state and thumbnail for the dialog. Only HUD notices use the achievement panel. */
 final class CaptureToast extends Gui {
 
     private static final int WIDTH = 176;
@@ -43,7 +43,6 @@ final class CaptureToast extends Gui {
     private long started;
     private long dismissAt;
     private boolean busy;
-    private boolean polledClick;
     private long lastSwap;
     private int x;
     private int y;
@@ -87,8 +86,8 @@ final class CaptureToast extends Gui {
         return saved;
     }
 
-    boolean visible() {
-        return label != null;
+    String label() {
+        return label;
     }
 
     void releaseIcon() {
@@ -101,7 +100,6 @@ final class CaptureToast extends Gui {
         releaseIcon();
         warning = label = saved = null;
         dismissAt = 0;
-        polledClick = false;
         writer = null;
         busy = false;
     }
@@ -153,18 +151,33 @@ final class CaptureToast extends Gui {
             return;
         }
         if (mc.currentScreen != null && !(mc.currentScreen instanceof GuiChat)) return;
-        paint(mc.displayWidth, mc.displayHeight, null, now);
+        paint(mc.displayWidth, mc.displayHeight, null);
     }
 
-    void drawEmbedded(int w, int h, int mouseX, int mouseY) {
-        x = (w - WIDTH) / 2;
-        y = h / 2 - 16;
+    void drawThumbnail(int left, int top) {
+        long now = Minecraft.getSystemTime();
         GL11.glColor4f(1, 1, 1, 1);
-        if (busy && writer != null) {
-            int done = writer.written;
-            progress = 66 + 34 * done / 6;
+        if (icon != null && (now - started >= 180 || !busy)) {
+            // Only the world's RGB is meaningful. GUI shaders can leave zero alpha in the main target.
+            GL11.glPushAttrib(GL11.GL_ENABLE_BIT);
+            GL11.glDisable(GL11.GL_ALPHA_TEST);
+            GL11.glDisable(GL11.GL_BLEND);
+            icon.bindFramebufferTexture();
+            func_146110_a(left, top, 0, 0, 32, 32, 32, 32);
+            GL11.glPopAttrib();
+        } else if (busy) {
+            LoadingSpinner.draw(left + 16, top + 16, now);
+        } else {
+            drawPainting(left + 8, top + 8);
         }
-        drawPanel(Minecraft.getSystemTime(), true, mouseX - x, mouseY - y);
+    }
+
+    int percent() {
+        if (writer != null) return 66 + 34 * writer.written / 6;
+        long elapsed = Minecraft.getSystemTime() - started;
+        if (progress == 0) return (int) Math.min(20, elapsed / 100);
+        if (progress == 20) return 20 + (int) Math.min(10, Math.max(0, elapsed - 2000) / 500);
+        return progress;
     }
 
     // The six faces must share a single game tick. On slow captures, present the previous
@@ -174,21 +187,17 @@ final class CaptureToast extends Gui {
         progress = 30 + face * 6;
         if (now - lastSwap < 65 || !GLContext.getCapabilities().OpenGL30) return;
         lastSwap = now;
-        paint(width, height, main, now);
+        paint(width, height, main);
         Display.update(true);
-        if (Mouse.isButtonDown(0)) {
+        if (mc.currentScreen instanceof CaptureSetup setup) {
             ScaledResolution scale = new ScaledResolution(mc, width, height);
-            int mx = Mouse.getX() * scale.getScaledWidth() / width - x;
-            int my = scale.getScaledHeight() - Mouse.getY() * scale.getScaledHeight() / height - 1 - y;
-            if (overCross(mx, my)) {
-                polledClick = true;
-                playClick();
-                throw new CancellationException();
-            }
+            int mx = Mouse.getX() * scale.getScaledWidth() / width;
+            int my = scale.getScaledHeight() - Mouse.getY() * scale.getScaledHeight() / height - 1;
+            if (setup.pollCancel(mx, my)) throw new CancellationException();
         }
     }
 
-    private void paint(int width, int height, Framebuffer previous, long now) {
+    private void paint(int width, int height, Framebuffer previous) {
         ScaledResolution scale = new ScaledResolution(mc, width, height);
         int w = scale.getScaledWidth(), h = scale.getScaledHeight();
         int read = 0, draw = 0;
@@ -232,11 +241,12 @@ final class CaptureToast extends Gui {
             GL11.glColor4f(1, 1, 1, 1);
             int mx = Mouse.getX() * w / width;
             int my = h - Mouse.getY() * h / height - 1;
-            if (previous != null) drawEmbedded(w, h, mx, my);
-            else {
+            if (previous != null) {
+                if (mc.currentScreen instanceof CaptureSetup setup) setup.drawStatus(mx, my);
+            } else {
                 x = w - WIDTH;
                 y = ((AccessorGuiAchievement) mc.guiAchievement).panoramaxxing$started() == 0 ? 0 : 33;
-                drawPanel(now, mc.currentScreen instanceof GuiChat, mx - x, my - y);
+                drawPanel(mc.currentScreen instanceof GuiChat, mx - x, my - y);
             }
         } finally {
             if (previous != null) {
@@ -251,41 +261,21 @@ final class CaptureToast extends Gui {
         }
     }
 
-    private void drawPanel(long now, boolean cursor, int mx, int my) {
+    private void drawPanel(boolean cursor, int mx, int my) {
         mc.getTextureManager()
             .bindTexture(PANEL);
         // Extend only the plain middle of the vanilla achievement panel.
         drawTexturedModalRect(x, y, 96, 202, WIDTH - 80, 32);
         drawTexturedModalRect(x + WIDTH - 80, y, 176, 202, 80, 32);
-        if (icon == null && (!needIcon || !busy)) {
-            mc.getTextureManager()
-                .bindTexture(TextureMap.locationItemsTexture);
-            drawTexturedModelRectFromIcon(x + 8, y + 8, Items.painting.getIconFromDamage(0), 16, 16);
-        } else if (icon != null && (now - started >= 180 || !busy)) {
-            // Only the world's RGB is meaningful. GUI shaders can leave zero alpha in the main target.
-            GL11.glPushAttrib(GL11.GL_ENABLE_BIT);
-            GL11.glDisable(GL11.GL_ALPHA_TEST);
-            GL11.glDisable(GL11.GL_BLEND);
-            icon.bindFramebufferTexture();
-            func_146110_a(x + 8, y + 8, 0, 0, 16, 16, 16, 16);
-            GL11.glPopAttrib();
-        } else {
-            LoadingSpinner.draw(x + 15, y + 15, now);
-        }
-        if (busy) drawProgress(now);
-        else mc.fontRenderer.drawString(label, x + 30, y + 12, 0xFFFF55);
+        drawPainting(x + 8, y + 8);
+        mc.fontRenderer.drawString(label, x + 30, y + 12, 0xFFFF55);
         drawCross(cursor && overCross(mx, my));
     }
 
-    private void drawProgress(long now) {
-        int percent = progress == 0 ? (int) Math.min(20, (now - started) / 100) : progress;
-        if (progress == 20) percent += (int) Math.min(10, Math.max(0, now - started - 2000) / 500);
-
-        // Match AAC's world loading widget, with a blue fill.
-        int left = x + 30, right = x + CROSS_LEFT - 7;
-        mc.fontRenderer.drawStringWithShadow(label, left, y + 8, 0xFFFFFF);
-        drawRect(left, y + 21, right, y + 23, 0xFF111611);
-        drawRect(left, y + 21, left + Math.max(1, (right - left) * percent / 100), y + 23, 0xFF459EFF);
+    private void drawPainting(int left, int top) {
+        mc.getTextureManager()
+            .bindTexture(TextureMap.locationItemsTexture);
+        drawTexturedModelRectFromIcon(left, top, Items.painting.getIconFromDamage(0), 16, 16);
     }
 
     private void drawCross(boolean hover) {
@@ -296,7 +286,7 @@ final class CaptureToast extends Gui {
             .bindTexture(CROSS);
         func_152125_a(x + CROSS_LEFT, y + CROSS_TOP, hover ? 16 : 0, 0, 16, 16, CROSS_SIZE, CROSS_SIZE, 32, 16);
         if (hover) {
-            String hint = text(busy ? "cancel" : "dismiss");
+            String hint = text("dismiss");
             int end = x + WIDTH - 5;
             int start = end - mc.fontRenderer.getStringWidth(hint);
             drawRect(start - 3, y + 33, end + 3, y + 47, 0xEE100010);
@@ -315,22 +305,12 @@ final class CaptureToast extends Gui {
             .playSound(PositionedSoundRecord.func_147674_a(CLICK, 1.0F));
     }
 
-    void endInputTick() {
-        polledClick = false;
-    }
-
-    boolean click(PanoramaCapture capture, int mouseX, int mouseY) {
+    boolean click(int mouseX, int mouseY) {
         int mx = mouseX - x, my = mouseY - y;
         if (label == null || mx < 0 || mx >= WIDTH || my < 0 || my >= 32) return false;
         if (overCross(mx, my)) {
-            // The setup screen can deliver the same press already handled between cube faces.
-            if (polledClick) {
-                polledClick = false;
-                return true;
-            }
             playClick();
-            if (busy) capture.cancel();
-            else clear();
+            clear();
         }
         return true;
     }

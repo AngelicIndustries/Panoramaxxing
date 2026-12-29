@@ -4,38 +4,37 @@ import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
-import javax.imageio.ImageIO;
-import javax.imageio.ImageReadParam;
-import javax.imageio.ImageReader;
-import javax.imageio.stream.ImageInputStream;
-import javax.imageio.stream.MemoryCacheImageInputStream;
-
 import org.apache.logging.log4j.LogManager;
 
-import com.google.common.io.ByteStreams;
-
-/** Read a single installed pack, regardless of the currently enabled pack stack. */
+/** Read one pack or a set of six loose faces, independent of the active resource packs. */
 final class PackImporter implements AutoCloseable {
 
-    private static final String FACES = "assets/minecraft/" + PanoramaPack.FACE;
+    static final int MAX_SIZE = ImportImages.MAX_SIZE;
+    private static final Pattern LOOSE_FACE = Pattern.compile("(?i)(panorama|face)_([0-5])\\.png");
+    static final String FACES = "assets/minecraft/" + PanoramaPack.FACE;
     private static final String SETTINGS = "assets/panoramaxxing/panorama.json";
     private static final String MASK = "assets/panoramaxxing/" + CaptureVignette.FILE;
-    private static final long MAX_BYTES = 40L * 1024 * 1024;
     private final Path source;
     private final ZipFile zip;
 
     private PackImporter(File file) throws IOException {
-        source = file.toPath();
+        source = file.toPath()
+            .toRealPath();
         zip = file.isDirectory() ? null : new ZipFile(file);
     }
 
@@ -49,8 +48,14 @@ final class PackImporter implements AutoCloseable {
         return zip.getEntry(path) != null;
     }
 
-    private InputStream open(String path) throws IOException {
-        if (zip == null) return Files.newInputStream(source.resolve(path));
+    InputStream open(String path) throws IOException {
+        if (zip == null) {
+            Path file = source.resolve(path)
+                .toRealPath();
+            if (!file.startsWith(source) || !Files.isRegularFile(file))
+                throw new IOException("Invalid pack path: " + path);
+            return Files.newInputStream(file);
+        }
         ZipEntry entry = zip.getEntry(path);
         if (entry == null) throw new IOException("Missing " + path);
         return zip.getInputStream(entry);
@@ -59,33 +64,148 @@ final class PackImporter implements AutoCloseable {
     static final class Entry {
 
         final File file;
+        private final String prefix;
+        private final String scene;
+        private final String[] looseFaces;
         final BufferedImage icon;
         final int size;
 
-        private Entry(File file, BufferedImage icon, int size) {
+        private Entry(File file, String prefix, String scene, String[] looseFaces, BufferedImage icon, int size) {
             this.file = file;
+            this.prefix = prefix;
+            this.scene = scene;
+            this.looseFaces = looseFaces;
             this.icon = icon;
             this.size = size;
         }
+
+        boolean loose() {
+            return looseFaces != null;
+        }
+
+        String label() {
+            return scene == null ? file.getName() : scene + " - " + file.getName();
+        }
+
+        boolean local() {
+            return "panorama_".equals(prefix);
+        }
+
+        private String mask() {
+            return local() ? CaptureVignette.FILE : FACES.equals(prefix) ? MASK : null;
+        }
+
+        private PanoramaSettings settings(PackImporter pack) throws IOException {
+            if (local()) return PanoramaSettings.read(file);
+            return FACES.equals(prefix) ? pack.settings() : new PanoramaSettings();
+        }
+
+        String face(int index) {
+            return loose() ? looseFaces[index] : prefix + index + ".png";
+        }
+
+        boolean sameSource(Entry other) {
+            return file.equals(other.file) && face(0).equals(other.face(0));
+        }
     }
 
-    static Entry inspect(File file) throws IOException {
-        try (PackImporter pack = new PackImporter(file)) {
-            for (int i = 0; i < 6; i++) {
-                if (!pack.has(FACES + i + ".png")) return null;
+    static final class FaceError extends IOException {
+
+        final String key;
+        final String file;
+
+        FaceError(String key, String file) {
+            super(key + ": " + file);
+            this.key = key;
+            this.file = file;
+        }
+    }
+
+    // Match the selected family only. Never combine two captures sharing a directory.
+    private static Entry inspectFaces(File picked) throws IOException {
+        Matcher match = LOOSE_FACE.matcher(picked.getName());
+        if (!match.matches()) throw new FaceError("faceName", picked.getName());
+        String family = match.group(1);
+        File folder = picked.getAbsoluteFile()
+            .getParentFile();
+        String[] faces = new String[6];
+        try (DirectoryStream<Path> files = Files.newDirectoryStream(folder.toPath())) {
+            for (Path path : files) {
+                if (Thread.currentThread()
+                    .isInterrupted()) throw new IOException("Scan cancelled");
+                String name = path.getFileName()
+                    .toString();
+                Matcher candidate = LOOSE_FACE.matcher(name);
+                if (!candidate.matches() || !family.equalsIgnoreCase(candidate.group(1)) || !Files.isRegularFile(path))
+                    continue;
+                int index = Integer.parseInt(candidate.group(2));
+                if (faces[index] != null) throw new FaceError("duplicate", name);
+                faces[index] = name;
             }
+        }
+        for (int i = 0; i < faces.length; i++) {
+            if (faces[i] == null) throw new FaceError("missing", family + "_" + i + ".png");
+        }
+        try (PackImporter pack = new PackImporter(folder)) {
             int[] size = new int[1];
-            BufferedImage icon = null;
-            if (pack.has("pack.png")) {
-                try {
-                    icon = pack.sample("pack.png", 64, null);
-                } catch (IOException | RuntimeException invalid) {
-                    LogManager.getLogger("Panoramaxxing")
-                        .debug("Bad pack icon in {}", file, invalid);
-                }
+            for (String face : faces) {
+                pack.sample(face, 0, size);
+                if (size[0] > MAX_SIZE) throw new FaceError("large", face);
             }
-            BufferedImage front = pack.sample(FACES + "0.png", icon == null ? 64 : 0, size);
-            return new Entry(file, icon != null ? icon : front, size[0]);
+            return new Entry(folder, null, null, faces, pack.sample(faces[0], 64, size), size[0]);
+        }
+    }
+
+    static List<Entry> local(File directory) throws IOException {
+        try (PackImporter pack = new PackImporter(directory)) {
+            int[] size = new int[1];
+            pack.sample("panorama_0.png", 0, size);
+            return Collections.singletonList(new Entry(directory, "panorama_", null, null, null, size[0]));
+        }
+    }
+
+    static List<Entry> inspectAll(File file) throws IOException {
+        if (file.isFile() && file.getName()
+            .toLowerCase(Locale.ROOT)
+            .endsWith(".png")) {
+            return Collections.singletonList(inspectFaces(file));
+        }
+        List<Entry> entries = new ArrayList<>();
+        try (PackImporter pack = new PackImporter(file)) {
+            pack.addScene(entries, file, FACES, null);
+            for (Map.Entry<String, String> scene : PackScenes.discover(pack, pack.source, pack.zip)
+                .entrySet()) {
+                if (Thread.currentThread()
+                    .isInterrupted()) throw new IOException("Pack scan cancelled");
+                pack.addScene(entries, file, scene.getKey(), scene.getValue());
+            }
+        }
+        return entries;
+    }
+
+    private void addScene(List<Entry> entries, File file, String prefix, String scene) {
+        for (int i = 0; i < 6; i++) {
+            if (!has(prefix + i + ".png")) return;
+        }
+        BufferedImage icon = null;
+        if (scene == null && has("pack.png")) {
+            try {
+                icon = sample("pack.png", 64, null);
+            } catch (IOException | RuntimeException invalid) {
+                LogManager.getLogger("Panoramaxxing")
+                    .debug("Bad pack icon in {}", file, invalid);
+            }
+        }
+        try {
+            int[] size = new int[1];
+            String front = prefix + "0.png";
+            sample(front, 0, size);
+            if (icon == null) icon = size[0] > MAX_SIZE ? new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB)
+                : sample(front, 64, size);
+            entries.add(new Entry(file, prefix, scene, null, icon, size[0]));
+        } catch (IOException | RuntimeException invalid) {
+            LogManager.getLogger("Panoramaxxing")
+                .debug("Skipping invalid panorama {} in {}", prefix, file, invalid);
         }
     }
 
@@ -101,8 +221,7 @@ final class PackImporter implements AutoCloseable {
                 .toLowerCase(Locale.ROOT)
                 .endsWith(".zip")) continue;
             try {
-                Entry entry = inspect(file);
-                if (entry != null) packs.add(entry);
+                packs.addAll(inspectAll(file));
             } catch (IOException | RuntimeException e) {
                 LogManager.getLogger("Panoramaxxing")
                     .debug("Cannot inspect {}", file, e);
@@ -112,43 +231,26 @@ final class PackImporter implements AutoCloseable {
     }
 
     private BufferedImage sample(String path, int limit, int[] size) throws IOException {
-        ImageReader reader = ImageIO.getImageReadersByFormatName("png")
-            .next();
-        try (InputStream data = open(path);
-            ImageInputStream input = new MemoryCacheImageInputStream(ByteStreams.limit(data, MAX_BYTES))) {
-            reader.setInput(input, true, true);
-            int width = reader.getWidth(0);
-            int height = reader.getHeight(0);
-            if (width < 1 || height < 1 || Math.max(width, height) > 16384)
-                throw new IOException("Invalid image: " + path);
-            if (size != null) {
-                if (width != height || size[0] != 0 && width != size[0]) throw new IOException("Invalid face: " + path);
-                size[0] = width;
-            }
-            if (limit == 0) return null;
-            int step = (Math.max(width, height) + limit - 1) / limit;
-            ImageReadParam param = reader.getDefaultReadParam();
-            param.setSourceSubsampling(step, step, 0, 0);
-            return reader.read(0, param);
-        } finally {
-            reader.dispose();
+        try (InputStream data = open(path)) {
+            return ImportImages.sample(data, path, limit, size);
         }
     }
 
     static Result preview(Entry entry) throws IOException {
-        if (entry.size > 2048) throw new IOException("Unsupported face size");
+        if (entry.size > MAX_SIZE) throw new IOException("Unsupported face size");
         try (PackImporter pack = new PackImporter(entry.file)) {
             Result result = new Result();
             int[] size = { entry.size };
             for (int i = 0; i < 6; i++) {
                 if (Thread.currentThread()
                     .isInterrupted()) throw new IOException("Preview cancelled");
-                result.faces[i] = pack.sample(FACES + i + ".png", 512, size);
+                result.faces[i] = pack.sample(entry.face(i), 512, size);
             }
-            if (pack.has(MASK)) {
-                result.mask = pack.sample(MASK, CaptureVignette.MASK_SIZE, new int[] { CaptureVignette.MASK_SIZE });
+            String mask = entry.mask();
+            if (mask != null && pack.has(mask)) {
+                result.mask = pack.sample(mask, CaptureVignette.MASK_SIZE, new int[] { CaptureVignette.MASK_SIZE });
             }
-            result.settings = pack.settings();
+            result.settings = entry.settings(pack);
             return result;
         }
     }
@@ -160,8 +262,8 @@ final class PackImporter implements AutoCloseable {
         }
     }
 
-    static String suggest(File file, Path root) {
-        String name = file.getName()
+    static String suggest(Entry entry, Path root) {
+        String name = entry.label()
             .replaceFirst("(?i)\\.zip$", "")
             .replaceAll("[^\\p{L}\\p{M}\\p{N} _().-]", "_")
             .trim();
@@ -177,39 +279,38 @@ final class PackImporter implements AutoCloseable {
 
         final BufferedImage[] faces = new BufferedImage[6];
         BufferedImage mask;
-        String name;
         PanoramaSettings settings;
     }
 
-    static Result copy(File source, Path root, String name) throws IOException {
+    static String copy(Entry entry, Path root, String name, boolean downsample) throws IOException {
         if (!PanoramaFiles.validName(name)) throw new IOException("Invalid panorama name");
         Files.createDirectories(root);
         Path stage = Files.createTempDirectory(root, ".import-");
-        Result result = new Result();
         try {
-            try (PackImporter pack = new PackImporter(source)) {
+            try (PackImporter pack = new PackImporter(entry.file)) {
                 for (int i = 0; i < 6; i++) {
                     if (Thread.currentThread()
                         .isInterrupted()) throw new IOException("Import interrupted");
-                    result.faces[i] = pack.image(
-                        FACES + i + ".png",
+                    pack.image(
+                        entry.face(i),
                         MenuPanorama.face(stage.toFile(), i)
                             .toPath(),
-                        i == 0 ? 0 : result.faces[0].getWidth());
+                        entry.size,
+                        downsample);
                 }
-                if (pack.has(MASK)) {
-                    result.mask = pack.image(MASK, stage.resolve(CaptureVignette.FILE), CaptureVignette.MASK_SIZE);
+                String mask = entry.mask();
+                if (mask != null && pack.has(mask)) {
+                    pack.image(mask, stage.resolve(CaptureVignette.FILE), CaptureVignette.MASK_SIZE, false);
                 }
-                result.settings = pack.settings();
-                result.settings.write(stage.toFile());
+                entry.settings(pack)
+                    .write(stage.toFile());
             }
             Path destination = PanoramaFiles.destination(root, name);
             Files.move(stage, destination);
-            result.name = destination.getFileName()
+            return destination.getFileName()
                 .toString();
-            return result;
         } catch (IOException | RuntimeException error) {
-            try (java.nio.file.DirectoryStream<Path> files = Files.newDirectoryStream(stage)) {
+            try (DirectoryStream<Path> files = Files.newDirectoryStream(stage)) {
                 for (Path path : files) Files.deleteIfExists(path);
             }
             Files.deleteIfExists(stage);
@@ -217,22 +318,9 @@ final class PackImporter implements AutoCloseable {
         }
     }
 
-    // Copy original PNG bytes and inspect the dimensions before allocating a pixel buffer.
-    private BufferedImage image(String path, Path target, int expected) throws IOException {
-        try (InputStream input = open(path)) {
-            if (Files.copy(ByteStreams.limit(input, MAX_BYTES + 1), target) > MAX_BYTES)
-                throw new IOException("Image too large: " + path);
-        }
-        ImageReader reader = ImageIO.getImageReadersByFormatName("png")
-            .next();
-        try (ImageInputStream input = ImageIO.createImageInputStream(target.toFile())) {
-            reader.setInput(input, true, true);
-            int size = reader.getWidth(0);
-            if (size < 1 || size > 2048 || reader.getHeight(0) != size || (expected != 0 && expected != size))
-                throw new IOException("Invalid image dimensions: " + path);
-            return reader.read(0);
-        } finally {
-            reader.dispose();
+    private void image(String path, Path target, int expected, boolean downsample) throws IOException {
+        try (InputStream data = open(path)) {
+            ImportImages.copy(data, path, target, expected, downsample);
         }
     }
 }

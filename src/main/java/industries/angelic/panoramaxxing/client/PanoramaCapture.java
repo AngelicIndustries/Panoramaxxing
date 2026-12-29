@@ -44,10 +44,10 @@ public final class PanoramaCapture extends CommandBase {
     private final CaptureToast toast = new CaptureToast();
     private PanoramaFiles.Writer writer;
     private CaptureSetup setup;
-    private CaptureToast progress;
+    private final CaptureToast progress = new CaptureToast();
 
     public static boolean click(int x, int y) {
-        return instance != null && instance.toast.click(instance, x, y);
+        return instance != null && instance.toast.click(x, y);
     }
 
     void preview(String name) {
@@ -133,7 +133,7 @@ public final class PanoramaCapture extends CommandBase {
             case "1024":
             case "2048":
                 if (pending == null && writer == null) openViewer = mc -> {
-                    CaptureSetup screen = new CaptureSetup(this);
+                    CaptureSetup screen = new CaptureSetup(this, progress);
                     mc.displayGuiScreen(screen);
                     if (mc.currentScreen == screen) screen.start(Integer.parseInt(arg));
                 };
@@ -152,6 +152,8 @@ public final class PanoramaCapture extends CommandBase {
     public void tick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         Minecraft mc = Minecraft.getMinecraft();
+        // Review and its submenus can return to the result. Keep the thumbnail until gameplay resumes.
+        if (mc.currentScreen == null || mc.theWorld == null) progress.releaseIcon();
         if (pending != null && (mc.theWorld != pending.worldObj || mc.renderViewEntity != pending
             || mc.currentScreen != setup
             || mc.thePlayer == null
@@ -180,15 +182,14 @@ public final class PanoramaCapture extends CommandBase {
     }
 
     private void openSetup(Minecraft mc) {
-        if (mc.theWorld != null && mc.renderViewEntity != null) mc.displayGuiScreen(new CaptureSetup(this));
+        if (mc.theWorld != null && mc.renderViewEntity != null) mc.displayGuiScreen(new CaptureSetup(this, progress));
     }
 
-    boolean request(CaptureSetup screen, CaptureToast progress, int resolution, String name) {
+    boolean request(CaptureSetup screen, int resolution, String name) {
         Minecraft mc = Minecraft.getMinecraft();
         if (writer != null || pending != null || mc.theWorld == null || mc.renderViewEntity == null) return false;
         toast.clear();
         this.setup = screen;
-        this.progress = progress;
         pending = mc.renderViewEntity;
         size = resolution;
         captureName = name;
@@ -205,8 +206,7 @@ public final class PanoramaCapture extends CommandBase {
     }
 
     private void finish(String status, String name) {
-        if (progress != null) progress.finish(status, name);
-        progress = null;
+        if (setup != null) progress.finish(status, name);
         setup = null;
     }
 

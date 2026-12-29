@@ -46,6 +46,7 @@ final class PanoramaPreview extends GuiScreen {
     private boolean menuUi = true;
     private PanoramaFrame inspectionView;
     private boolean inspecting;
+    private boolean backgroundOnly;
     private boolean keepPreview;
     PanoramaSettings settings;
     private boolean rebuild;
@@ -106,6 +107,7 @@ final class PanoramaPreview extends GuiScreen {
 
     private void initCamera() {
         layout = MenuLayout.current();
+        if (backgroundOnly && layout == null) layout = MenuLayout.vanilla();
         if (layout != null) layout.resize(mc, width, height);
         if (lastFrame == 0) {
             rewind();
@@ -118,18 +120,49 @@ final class PanoramaPreview extends GuiScreen {
     static PanoramaPreview background(Minecraft client, int width, int height) {
         PanoramaPreview view = new PanoramaPreview("", null, null);
         view.mc = client;
-        view.width = width;
-        view.height = height;
-        view.initCamera();
+        view.backgroundOnly = true;
+        view.resizeBackground(width, height);
         return view;
     }
 
-    void drawBackgroundPreview() {
+    void resizeBackground(int width, int height) {
+        this.width = width;
+        this.height = height;
+        initCamera();
+    }
+
+    void playBackground(boolean play) {
+        if (play && settings.idle == null && settings.speed() == 0) settings.speed = 2.0;
+        if (!play && playButton.playing) {
+            // Fold the current idle offset into the paused view without rewinding.
+            yaw -= idle.yaw;
+            targetYaw -= idle.yaw;
+            pitch += idle.pitch;
+            targetPitch += idle.pitch;
+            idle.reset();
+        }
+        playButton.playing = play;
+    }
+
+    void panBackground(int dx, int dy) {
+        if (dx == 0 && dy == 0) return;
+        playBackground(false);
+        float scale = fov / height;
+        targetYaw += dx * scale;
+        targetPitch = MathHelper.clamp_float(targetPitch - dy * scale, -90, 90);
+        // Only this preview copy changes. Import always uses the source's opening view.
+        settings.frame = new PanoramaFrame(targetYaw, targetPitch, fov);
+    }
+
+    void drawBackgroundPreview(boolean menu, int x, int y, float partialTicks) {
         updateCamera();
         PanoramaRenderer.preview = this;
         try {
-            PanoramaRenderer.draw(mc, MenuPanorama::bind);
-            if (PanoramaRenderer.gradient()) PanoramaGradient.draw(width, height);
+            if (menu) layout.screen.drawScreen(x, y, partialTicks);
+            else {
+                PanoramaRenderer.draw(mc, MenuPanorama::bind);
+                if (PanoramaRenderer.gradient()) PanoramaGradient.draw(width, height);
+            }
         } finally {
             PanoramaRenderer.preview = null;
         }
@@ -676,11 +709,12 @@ final class PanoramaPreview extends GuiScreen {
         pitch += (targetPitch - pitch) * follow;
         idle.update(playButton.playing && !dragging ? settings.idle : null, now);
         if (playButton.playing && !dragging && settings.idle == null) {
-            float spin = (float) (seconds * settings.speed() * layout.speed);
+            int rate = backgroundOnly && (layout == null || layout.speed == 0) ? 1 : layout.speed;
+            float spin = (float) (seconds * settings.speed() * rate);
             yaw -= spin;
             targetYaw -= spin;
             if (vanillaCamera()) {
-                ticks += seconds * 20 * layout.speed;
+                ticks += seconds * 20 * rate;
                 vanillaTilt();
             }
         }
