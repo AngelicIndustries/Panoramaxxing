@@ -16,6 +16,7 @@ final class GalleryThumbnail {
     private final BufferedImage[] faces = new BufferedImage[6];
     private final int[] size = new int[1];
     private PackImporter pack;
+    private String prefix;
     BufferedImage image;
 
     private GalleryThumbnail(File directory) {
@@ -27,6 +28,7 @@ final class GalleryThumbnail {
         try (PackImporter pack = resource == null || resource.source == null ? null
             : new PackImporter(resource.source)) {
             result.pack = pack;
+            if (pack != null) result.prefix = resource.facePrefix;
             result.image = result
                 .project(resource == null ? PanoramaSettings.read(directory).frame : resource.settings.frame);
         } catch (InterruptedIOException ignored) {
@@ -47,7 +49,7 @@ final class GalleryThumbnail {
     }
 
     private BufferedImage loadFace(int index) throws IOException {
-        if (pack != null) return pack.sample(PackImporter.FACES + index + ".png", WIDTH, size);
+        if (pack != null) return pack.sample(prefix + index + ".png", WIDTH, size);
         return ImportImages.readFile(
             MenuPanorama.face(directory, index)
                 .toPath(),

@@ -196,11 +196,11 @@ final class PackImporter implements AutoCloseable {
         }
     }
 
-    static List<Entry> mainScene(File file) throws IOException {
+    static List<Entry> mainScene(File file, String prefix) throws IOException {
         // Duplicate the visible cube only, even for packs that also contain named scenes.
         List<Entry> entries = new ArrayList<>();
         try (PackImporter pack = new PackImporter(file)) {
-            pack.addScene(entries, file, FACES, null);
+            pack.addScene(entries, file, prefix, null);
         }
         return entries;
     }
@@ -230,7 +230,7 @@ final class PackImporter implements AutoCloseable {
             if (!has(prefix + i + ".png")) return;
         }
         BufferedImage icon = null;
-        if (scene == null && has("pack.png")) {
+        if (FACES.equals(prefix) && has("pack.png")) {
             try {
                 icon = sample("pack.png", 64, null);
             } catch (IOException | RuntimeException invalid) {

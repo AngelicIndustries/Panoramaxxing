@@ -352,23 +352,36 @@ each line has the form `ID=capture folder`. For example, `-1=Nether` uses the lo
 random choice. FluxLoading handles transitions independently of the saved-world switch
 and title panorama.
 
-#### Export a set of dimension panoramas
+#### Export title and dimension panoramas
 
-1. In **Dimensions**, assign local panoramas to the destinations you want to include.
-   Press **Done** after editing each row. You can leave the draft unsaved.
-2. Click **Export** and review the list. Inherited defaults are excluded. A panorama
-   assigned to several destinations is stored once. Replace or clear missing shots first.
-3. Set the pack name and namespace. Use a namespace unique to your pack, such as
-   `adventura_arcana`. Leave **Include Panoramaxxing settings** checked to keep the
-   saved camera, motion, effects and vignette.
-4. Choose **Resource Pack > Export ZIP** and select a ZIP destination, or choose
-   **Modpack Assets > Create Folder** and select the parent for a new folder named
-   after the pack. Install the ZIP as a resource pack or merge the exported
-   `config` into your pack.
-   Repeated exports get numbered names. Neither option changes the title panorama.
+1. Open **Panorama Gallery > Export**. Each pack starts empty. You can export
+   titles, destinations or both, even while a resource pack locks your personal
+   assignments. Use the tile menu or **Review Panorama** for a single capture.
+2. Select **Main Menu** or a dimension to choose its panoramas. One shot fixes
+   the view. Several give a random title on each client launch or a random
+   loading screen on each trip. The title stays the same across menus and
+   resource reloads. **Done** confirms a row. **Cancel** leaves it unchanged.
+3. **Copy saved** fills empty dimension assignments from your personal list
+   while no dimensions are selected. It leaves the title alone. Use **Clear**
+   and **Done** in any row to exclude it. Import pack scenes to the gallery
+   first if you want to include them.
+4. Press **Next**. Click **Format** to switch between **Resource Pack** and
+   **Modpack Assets**. Set the pack name and a unique namespace such as
+   `adventura_arcana`. Leave **Include Panoramaxxing settings** checked to keep
+   camera, motion, effects and vignette settings. **Back** lets you change the
+   selections without losing the file options.
+5. Use **Export ZIP** to select a ZIP destination or **Create Folder** to select
+   a parent directory for a new folder named after the pack. Install the ZIP
+   as a resource pack or merge the exported `config` into your pack.
+   Repeated exports get numbered names. Exporting leaves the current title alone.
+6. The first checked title doubles as the ZIP's vanilla fallback. For Modpack
+   Assets, copy the panorama block from `custommainmenu.json` into `other` in
+   `config/CustomMainMenu/mainmenu.json`. CMM uses the first title on its own.
+   With Panoramaxxing, the installed list supplies the random choices. Remove
+   a scene from the title list before deleting it through the CMM tile.
 
-**Back** returns to the draft. Click **Cancel** there to keep your original personal
-assignments, or **Save** to play with the same choices.
+After saving, **Back** returns to the same draft so you can export the other
+format. Leaving the exporter discards the draft. Personal assignments stay intact.
 
 #### Dimension pack layout
 
@@ -396,6 +409,13 @@ can appear in several lists. For the modpack layout copy the exported `config` f
 into the instance and add the map. Dimension playback reads these files directly,
 even without TX Loader or Custom Main Menu. For a ZIP place `pack.mcmeta` beside
 `assets/`. Leave out the vanilla title faces to keep the player's menu unchanged.
+
+An optional `titles` array in the same JSON lists title choices in selection
+order. A ZIP can use `"titles": ["title", "example:valley"]`. The reserved
+`title` refers to the six vanilla title faces and can also be used in the
+dimension lists. Modpack Assets uses named scenes for every entry, e.g.
+`"titles": ["example:lava", "example:valley"]`. The first entry must match
+the installed CMM image path. Each scene is stored once even when shared.
 
 On arrival Panoramaxxing tries enabled resource packs in priority order, then
 the personal assignment, then installed maps in filename order. Each map supplies its

@@ -20,15 +20,53 @@ final class DimensionManifest {
 
     static final int MAX_BYTES = 65536;
     static final String PACK_PATH = "assets/panoramaxxing/dimensions.json";
+    // A ZIP stores its first title at Minecraft's standard paths. Dimensions can share that same cube.
+    static final String TITLE = "title";
+    final Map<Integer, List<String>> dimensions = new LinkedHashMap<>();
+    final List<String> titles;
 
-    private DimensionManifest() {}
+    private DimensionManifest(JsonObject root) {
+        titles = names(root.get("titles"));
+        JsonElement map = root.get("dimensions");
+        if (map == null || !map.isJsonObject()) return;
+        for (Map.Entry<String, JsonElement> entry : map.getAsJsonObject()
+            .entrySet()) {
+            try {
+                int id = Integer.parseInt(entry.getKey());
+                List<String> choices = names(entry.getValue());
+                if (!choices.isEmpty()) dimensions.put(id, choices);
+            } catch (NumberFormatException invalid) {
+                // Keep the other destinations.
+            }
+        }
+    }
+
+    private static List<String> names(JsonElement values) {
+        Set<String> choices = new LinkedHashSet<>();
+        if (values != null && values.isJsonArray()) {
+            for (JsonElement value : values.getAsJsonArray()) {
+                if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive()
+                    .isString()) continue;
+                String name = value.getAsString();
+                int colon = name.indexOf(':');
+                if (TITLE.equals(name) || (colon > 0 && ModpackAssets.valid(name.substring(0, colon))
+                    && ModpackAssets.valid(name.substring(colon + 1)))) choices.add(name);
+            }
+        }
+        return new ArrayList<>(choices);
+    }
 
     static String directory(String name) {
+        if (TITLE.equals(name)) return "minecraft/textures/gui/title/background/";
         int colon = name.indexOf(':');
         return name.substring(0, colon) + "/" + ModpackAssets.DIRECTORY + name.substring(colon + 1) + "/";
     }
 
-    static Map<Integer, List<String>> read(InputStream input) {
+    static String metadata(String name) {
+        return TITLE.equals(name) ? "panoramaxxing/" : directory(name);
+    }
+
+    static DimensionManifest read(InputStream input) {
         JsonObject root = new JsonParser()
             .parse(new InputStreamReader(ByteStreams.limit(input, MAX_BYTES), StandardCharsets.UTF_8))
             .getAsJsonObject();
@@ -36,30 +74,6 @@ final class DimensionManifest {
             root.get("version")
                 .getAsString()))
             throw new IllegalArgumentException("Unknown version");
-        Map<Integer, List<String>> map = new LinkedHashMap<>();
-        for (Map.Entry<String, JsonElement> entry : root.getAsJsonObject("dimensions")
-            .entrySet()) {
-            int id;
-            try {
-                id = Integer.parseInt(entry.getKey());
-            } catch (NumberFormatException invalid) {
-                continue;
-            }
-            if (!entry.getValue()
-                .isJsonArray()) continue;
-            Set<String> choices = new LinkedHashSet<>();
-            for (JsonElement value : entry.getValue()
-                .getAsJsonArray()) {
-                if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive()
-                    .isString()) continue;
-                String name = value.getAsString();
-                int colon = name.indexOf(':');
-                if (colon < 1 || !ModpackAssets.valid(name.substring(0, colon))
-                    || !ModpackAssets.valid(name.substring(colon + 1))) continue;
-                choices.add(name);
-            }
-            if (!choices.isEmpty()) map.put(id, new ArrayList<>(choices));
-        }
-        return map;
+        return new DimensionManifest(root);
     }
 }

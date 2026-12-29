@@ -61,14 +61,10 @@ final class PackScenes {
         }
         if (pack.has(DimensionManifest.PACK_PATH)) {
             try (InputStream in = pack.open(DimensionManifest.PACK_PATH)) {
-                DimensionManifest.read(in)
-                    .values()
-                    .forEach(names -> {
-                        for (String name : names) {
-                            String prefix = "assets/" + DimensionManifest.directory(name) + "panorama_";
-                            index.scenes.put(prefix, name.substring(name.indexOf(':') + 1));
-                        }
-                    });
+                DimensionManifest manifest = DimensionManifest.read(in);
+                index.addScenes(manifest.titles);
+                manifest.dimensions.values()
+                    .forEach(index::addScenes);
             } catch (IOException | RuntimeException e) {
                 LogManager.getLogger("Panoramaxxing")
                     .debug("Ignoring dimension manifest in {}", root, e);
@@ -77,6 +73,14 @@ final class PackScenes {
         // The normal pack entry owns its icon, settings and vignette even when Vistas references it.
         index.scenes.remove(PackImporter.FACES);
         return index.scenes;
+    }
+
+    private void addScenes(Iterable<String> names) {
+        for (String name : names) {
+            if (DimensionManifest.TITLE.equals(name)) continue;
+            String prefix = "assets/" + DimensionManifest.directory(name) + "panorama_";
+            scenes.put(prefix, name.substring(name.indexOf(':') + 1));
+        }
     }
 
     private void visitFolder(Path root) throws IOException {

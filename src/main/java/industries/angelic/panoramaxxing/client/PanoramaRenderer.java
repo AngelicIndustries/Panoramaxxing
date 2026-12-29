@@ -28,11 +28,15 @@ public final class PanoramaRenderer {
 
     private PanoramaRenderer() {}
 
-    private static PanoramaPack pack() {
+    static PanoramaPack pack() {
         if (preview != null || MenuPanorama.active()) return PanoramaPack.EMPTY;
         if (customMenu != null && !PanoramaPack.locked())
             return PanoramaPack.forMenu(customMenu.panoramaxxing$images());
         return PanoramaPack.loaded;
+    }
+
+    public static boolean overridesMenuFaces() {
+        return MenuPanorama.active() || PanoramaPack.locked() || pack().titleFaces != null;
     }
 
     private static PanoramaSettings settings() {

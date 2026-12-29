@@ -8,8 +8,12 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Random;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.SimpleTexture;
+import net.minecraft.client.renderer.texture.TextureManager;
+import net.minecraft.client.renderer.texture.TextureUtil;
 import net.minecraft.client.resources.IResourcePack;
 import net.minecraft.client.resources.ResourcePackRepository;
 import net.minecraft.util.ResourceLocation;
@@ -39,7 +43,12 @@ public final class PanoramaPack {
     private static List<IResourcePack> resources = Collections.emptyList();
     private static String menuPath;
     private static PanoramaPack menuScene = EMPTY;
+    // A fixed seed keeps the same choice through F3+T and later visits to the menu.
+    private static final long SESSION = new Random().nextLong();
     File source;
+    String facePrefix = PackImporter.FACES;
+    ResourceLocation[] titleFaces;
+    boolean titleGroup;
     static final ResourceLocation[] FACES = new ResourceLocation[6];
     static {
         for (int i = 0; i < FACES.length; i++) FACES[i] = new ResourceLocation(FACE + i + ".png");
@@ -197,6 +206,45 @@ public final class PanoramaPack {
         return null;
     }
 
+    private static List<String> shuffled(List<String> titles, String key) {
+        List<String> order = new ArrayList<>(titles);
+        Collections.shuffle(order, new Random(SESSION ^ key.hashCode()));
+        return order;
+    }
+
+    // Never borrow faces or settings from a different pack with the same scene ID.
+    private static PanoramaPack namedTitle(IResourcePack provider, String name) {
+        String path = DimensionManifest.directory(name)
+            .replaceFirst("/", ":");
+        ResourceLocation[] faces = new ResourceLocation[6];
+        for (int i = 0; i < faces.length; i++) {
+            faces[i] = new ResourceLocation(path + "panorama_" + i + ".png");
+            if (owner(resources, faces[i]) != provider) return EMPTY;
+        }
+        PanoramaPack chosen = resolve(
+            faces,
+            new ResourceLocation(path + "panorama.json"),
+            new ResourceLocation(path + CaptureVignette.FILE),
+            false);
+        if (chosen != EMPTY) {
+            chosen.titleFaces = faces;
+            chosen.facePrefix = "assets/" + DimensionManifest.directory(name) + "panorama_";
+        }
+        return chosen;
+    }
+
+    static void selectTitle(IResourcePack provider, List<String> titles) {
+        if (titles.isEmpty()) return;
+        for (String name : shuffled(titles, provider.getPackName())) {
+            if (DimensionManifest.TITLE.equals(name)) return;
+            PanoramaPack chosen = namedTitle(provider, name);
+            if (chosen == EMPTY) continue;
+            chosen.source = loaded.source;
+            loaded = chosen;
+            return;
+        }
+    }
+
     // CMM loads its menu after resource reload. Resolve the scene once when that menu first draws.
     static PanoramaPack forMenu(String images) {
         if (images == null) return EMPTY;
@@ -226,7 +274,22 @@ public final class PanoramaPack {
             String type = provider.getPackName();
             if ("TX Loader Resources".equals(type) || "TX Loader Forced Resources".equals(type)) {
                 String loader = "TX Loader Resources".equals(type) ? "load" : "forceload";
-                menuScene.scene = CmmScene.locate(namespace, scene, loader, menuScene);
+                String first = namespace + ":" + scene;
+                List<String> titles = DimensionScenes.menuTitles(first);
+                if (!titles.isEmpty()) {
+                    for (String name : shuffled(titles, first)) {
+                        if (first.equals(name)) break;
+                        if (DimensionManifest.TITLE.equals(name)) continue;
+                        PanoramaPack chosen = namedTitle(provider, name);
+                        if (chosen == EMPTY) continue;
+                        menuScene = chosen;
+                        namespace = name.substring(0, name.indexOf(':'));
+                        scene = name.substring(name.indexOf(':') + 1);
+                        break;
+                    }
+                    menuScene.titleGroup = true;
+                }
+                menuScene.scene = CmmScene.locate(namespace, scene, loader, menuScene, images);
             }
         }
         return menuScene;
@@ -243,6 +306,15 @@ public final class PanoramaPack {
         invalidateMenu();
         loaded = resolve(FACES, SETTINGS, MASK, true);
         DimensionScenes.reload(resources);
+    }
+
+    private static void restoreTexture(ResourceLocation location) {
+        // Removing a pack replaces cached textures with a permanent missing-texture object in 1.7.10.
+        // Reload only those placeholders once the selected pack owns the resource again.
+        TextureManager manager = Minecraft.getMinecraft()
+            .getTextureManager();
+        if (manager != null && manager.getTexture(location) == TextureUtil.missingTexture)
+            manager.loadTexture(location, new SimpleTexture(location));
     }
 
     private static PanoramaPack resolve(ResourceLocation[] faces, ResourceLocation metadata, ResourceLocation vignette,
@@ -263,6 +335,8 @@ public final class PanoramaPack {
                         .warn("Ignoring invalid panorama settings {}", metadata, invalid);
                 }
             }
+            for (ResourceLocation face : faces) restoreTexture(face);
+            if (current.mask != null) restoreTexture(current.mask);
             if (vanilla) current.source = enabledFile(pack);
             return current;
         } catch (RuntimeException e) {

@@ -30,8 +30,8 @@ import cpw.mods.fml.client.config.GuiCheckBox;
 public final class PanoramaGallery extends PanoramaScroll {
 
     private static final int BACK = 0, SORT = 1, CONFIG = 2, FILTER = 3, IMPORT = 4, SHUFFLE = 5;
-    private static final int DIMENSIONS = 6, USE_DEFAULT = 7, DONE = 8;
-    private final PanoramaDimensions.Selection selection;
+    private static final int DIMENSIONS = 6, USE_DEFAULT = 7, DONE = 8, EXPORT_PACK = 9;
+    private final GallerySelection selection;
     private GuiButton reset;
     private GuiCheckBox checked, unchecked;
     private static final int TOP = 36, FOOTER = 66, GAP = 6;
@@ -81,7 +81,7 @@ public final class PanoramaGallery extends PanoramaScroll {
         this(parent, null);
     }
 
-    PanoramaGallery(GuiScreen parent, PanoramaDimensions.Selection selection) {
+    PanoramaGallery(GuiScreen parent, GallerySelection selection) {
         this.parent = parent;
         this.selection = selection;
     }
@@ -119,7 +119,7 @@ public final class PanoramaGallery extends PanoramaScroll {
         if (selection != null) {
             checked = new GuiCheckBox(-1, 0, 0, "", true);
             unchecked = new GuiCheckBox(-1, 0, 0, "", false);
-            reset = new GuiButton(USE_DEFAULT, mid - 154, height - 28, 100, 20, PanoramaDimensions.text("default"));
+            reset = new GuiButton(USE_DEFAULT, mid - 154, height - 28, 100, 20, selection.reset);
             buttonList.add(reset);
             buttonList.add(new GuiButton(DONE, mid - 50, height - 28, 100, 20, I18n.format("gui.done")));
             buttonList.add(new GuiButton(BACK, mid + 54, height - 28, 100, 20, I18n.format("gui.cancel")));
@@ -133,8 +133,16 @@ public final class PanoramaGallery extends PanoramaScroll {
             buttonList.add(new GuiButton(SORT, mid - 154, height - 52, 150, 20, sortLabel()));
             shuffle = new GuiButton(SHUFFLE, mid + 4, height - 52, 150, 20, shuffleLabel());
             buttonList.add(shuffle);
-            buttonList.add(new GuiButton(DIMENSIONS, mid - 154, height - 28, 150, 20, text("dimensions")));
-            buttonList.add(new GuiButton(BACK, mid + 4, height - 28, 150, 20, I18n.format("gui.back")));
+            buttonList.add(new GuiButton(DIMENSIONS, mid - 154, height - 28, 100, 20, text("dimensions")));
+            buttonList.add(
+                new GuiButton(
+                    EXPORT_PACK,
+                    mid - 50,
+                    height - 28,
+                    100,
+                    20,
+                    I18n.format("panoramaxxing.preview.export")));
+            buttonList.add(new GuiButton(BACK, mid + 54, height - 28, 100, 20, I18n.format("gui.back")));
         }
         refresh(scroll);
         if (reveal != null) {
@@ -195,6 +203,9 @@ public final class PanoramaGallery extends PanoramaScroll {
             case DIMENSIONS:
                 mc.displayGuiScreen(new PanoramaDimensions(this));
                 break;
+            case EXPORT_PACK:
+                mc.displayGuiScreen(new PanoramaDimensions(this, true));
+                break;
             case USE_DEFAULT:
                 selection.choices.clear();
                 break;
@@ -246,7 +257,7 @@ public final class PanoramaGallery extends PanoramaScroll {
             popup[i] = new GuiButton(i, x, y + i * 20, w, 20, labels[i]);
             popup[i].enabled = switch (options[i]) {
                 case APPLY -> !PanoramaPack.locked();
-                case DELETE -> !favourites.contains(target);
+                case DELETE -> CmmScene.KEY.equals(target) ? !cmm.pack.titleGroup : !favourites.contains(target);
                 default -> true;
             };
         }
@@ -273,7 +284,7 @@ public final class PanoramaGallery extends PanoramaScroll {
                 if (!MenuPanorama.applySaved(menuTarget)) error = "invalid";
             }
             case DUPLICATE -> {
-                if (PACK.equals(menuTarget)) mc.displayGuiScreen(PanoramaImport.fromActivePack(this, resource.source));
+                if (PACK.equals(menuTarget)) mc.displayGuiScreen(PanoramaImport.fromActivePack(this, resource));
                 else if (CmmScene.KEY.equals(menuTarget)) mc.displayGuiScreen(PanoramaImport.duplicate(this, cmm));
                 else mc.displayGuiScreen(PanoramaImport.duplicate(this, menuTarget));
             }
@@ -398,7 +409,7 @@ public final class PanoramaGallery extends PanoramaScroll {
             playClick(mc);
             String name = captures.get(index);
             if (selection != null) {
-                selection.toggle(name);
+                selection.toggle(name, captures);
                 return;
             }
             error = null;
@@ -457,7 +468,7 @@ public final class PanoramaGallery extends PanoramaScroll {
                 width / 2,
                 18,
                 0xAAAAAA);
-            drawCenteredString(fontRendererObj, PanoramaDimensions.text("hint"), width / 2, height - 49, 0xFFFFFF);
+            drawCenteredString(fontRendererObj, selection.hint, width / 2, height - 49, 0xFFFFFF);
         } else if (error == null) drawCenteredString(fontRendererObj, text("title"), width / 2, 12, 0xFFFFFF);
         boolean modal = popup != null || picker != null;
         int hovered = modal ? -1 : tileAt(mouseX, mouseY);
@@ -504,7 +515,8 @@ public final class PanoramaGallery extends PanoramaScroll {
                 option.drawButton(mc, focused ? option.xPosition : -1, focused ? option.yPosition : -1);
             }
             if (menuFocus >= 0 && !popup[menuFocus].enabled) {
-                String hint = menuOptions[menuFocus] == Option.DELETE ? "unstarFirst" : "locked";
+                String hint = menuOptions[menuFocus] != Option.DELETE ? "locked"
+                    : CmmScene.KEY.equals(menuTarget) ? "sharedTitles" : "unstarFirst";
                 drawHoveringText(
                     nameTooltip(fontRendererObj, text(hint), mouseX, width),
                     mouseX,

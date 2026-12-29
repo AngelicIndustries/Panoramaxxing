@@ -18,7 +18,6 @@ import industries.angelic.panoramaxxing.client.GalleryButton;
 import industries.angelic.panoramaxxing.client.LoadingPanorama;
 import industries.angelic.panoramaxxing.client.MenuPanorama;
 import industries.angelic.panoramaxxing.client.PanoramaConfig;
-import industries.angelic.panoramaxxing.client.PanoramaPack;
 import industries.angelic.panoramaxxing.client.PanoramaRenderer;
 import lumien.custommainmenu.configuration.GuiConfig;
 import lumien.custommainmenu.configuration.elements.Panorama;
@@ -126,7 +125,7 @@ public abstract class MixinGuiCustom extends GuiScreen implements CustomPanorama
         float ticks = panorama.animate ? panoramaTimer + partialTicks : panorama.position;
         PanoramaRenderer.updateCamera(width, height, ticks, panorama.animationSpeed, panorama.animate);
         if (PanoramaRenderer.nativeBlur()) return;
-        if (MenuPanorama.active() || PanoramaPack.locked()) PanoramaRenderer.draw(mc, MenuPanorama::bind);
+        if (PanoramaRenderer.overridesMenuFaces()) PanoramaRenderer.draw(mc, MenuPanorama::bind);
         else PanoramaRenderer.draw(mc, face -> panorama.locations[face].bind());
         ci.cancel();
     }
@@ -142,7 +141,7 @@ public abstract class MixinGuiCustom extends GuiScreen implements CustomPanorama
             value = "FIELD",
             target = "Llumien/custommainmenu/gui/GuiCustom;titlePanoramaPaths:[Llumien/custommainmenu/lib/textures/ITexture;"))
     private ITexture[] panoramaxxing$selectedFaces(ITexture[] original) {
-        return MenuPanorama.active() || PanoramaPack.locked() ? panoramaxxing$localFaces : original;
+        return PanoramaRenderer.overridesMenuFaces() ? panoramaxxing$localFaces : original;
     }
 
     @ModifyExpressionValue(

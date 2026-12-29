@@ -29,16 +29,16 @@ final class CmmScene {
     private final Path config;
     private final String images;
 
-    private CmmScene(String namespace, String id, Path directory, Path config, PanoramaPack pack) {
+    private CmmScene(String namespace, String id, Path directory, Path config, PanoramaPack pack, String images) {
         this.namespace = namespace;
         this.id = id;
         this.directory = directory;
         this.config = config;
         this.pack = pack;
-        images = namespace + ":" + ModpackAssets.DIRECTORY + id + ModpackAssets.TEMPLATE;
+        this.images = images;
     }
 
-    static CmmScene locate(String namespace, String id, String loader, PanoramaPack pack) {
+    static CmmScene locate(String namespace, String id, String loader, PanoramaPack pack, String images) {
         try {
             Path root = Minecraft.getMinecraft().mcDataDir.toPath()
                 .toRealPath();
@@ -48,7 +48,7 @@ final class CmmScene {
                 .resolve(ModpackAssets.DIRECTORY)
                 .resolve(id);
             Path config = root.resolve("config/CustomMainMenu/mainmenu.json");
-            CmmScene result = new CmmScene(namespace, id, directory, config, pack);
+            CmmScene result = new CmmScene(namespace, id, directory, config, pack, images);
             return result.intact() ? result : null;
         } catch (IOException | RuntimeException e) {
             LogManager.getLogger("Panoramaxxing")
@@ -112,7 +112,7 @@ final class CmmScene {
     }
 
     boolean delete() {
-        if (!DimensionScenes.using(this)
+        if (pack.titleGroup || !DimensionScenes.using(this)
             .isEmpty()) return false;
         try {
             String json = checkedConfig();

@@ -55,6 +55,13 @@ final class ModpackAssets {
         return "\"panorama\": " + JSON.toJson(block);
     }
 
+    static void writeSnippet(Path stage, String namespace, String scene) throws IOException {
+        String fragment = snippet(namespace, scene);
+        Files.write(
+            stage.resolve("custommainmenu.json"),
+            ("{\n  " + fragment.replace("\n", "\n  ") + "\n}\n").getBytes(StandardCharsets.UTF_8));
+    }
+
     static Path write(File capture, Path root, String namespace, String scene, JsonObject settings) throws IOException {
         if (!valid(namespace) || !valid(scene)) throw new IOException("Invalid panorama resource location");
         Files.createDirectories(root);
@@ -76,10 +83,7 @@ final class ModpackAssets {
                     .resolve(CaptureVignette.FILE);
                 if (Files.isRegularFile(mask)) Files.copy(mask, directory.resolve(CaptureVignette.FILE));
             }
-            String fragment = snippet(namespace, scene);
-            Files.write(
-                stage.resolve("custommainmenu.json"),
-                ("{\n  " + fragment.replace("\n", "\n  ") + "\n}\n").getBytes(StandardCharsets.UTF_8));
+            writeSnippet(stage, namespace, scene);
             return PackWriter.publish(stage, namespace + "-" + scene, "");
         } catch (IOException | RuntimeException error) {
             FileUtils.deleteDirectory(stage.toFile());

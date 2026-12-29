@@ -17,15 +17,19 @@ import org.apache.commons.io.FileUtils;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
 
-/** A snapshot of explicit local choices. Both export formats write the same map and scene bytes. */
+/** A snapshot of explicit local choices. A capture shared by several roles is written once. */
 final class DimensionBundle {
 
     final Map<Integer, List<String>> assignments = new TreeMap<>();
+    final List<String> titles;
     final Map<String, String> scenes = new TreeMap<>();
     private final File root = MenuPanorama.root();
 
-    DimensionBundle(Map<Integer, List<String>> draft) {
+    DimensionBundle(Map<Integer, List<String>> draft, List<String> selected) {
+        titles = new ArrayList<>(selected);
+        for (String title : titles) scenes.put(title, "");
         draft.forEach((id, names) -> {
             if (names.isEmpty()) return;
             assignments.put(id, new ArrayList<>(names));
@@ -42,16 +46,26 @@ final class DimensionBundle {
         });
     }
 
-    private byte[] manifest(String namespace) throws IOException {
+    private String reference(String name, String namespace, boolean assets) {
+        if (!assets && !titles.isEmpty()
+            && titles.get(0)
+                .equals(name))
+            return DimensionManifest.TITLE;
+        return namespace + ":" + scenes.get(name);
+    }
+
+    private JsonArray references(List<String> names, String namespace, boolean assets) {
+        JsonArray choices = new JsonArray();
+        for (String name : names) choices.add(new JsonPrimitive(reference(name, namespace, assets)));
+        return choices;
+    }
+
+    private byte[] manifest(String namespace, boolean assets) throws IOException {
         JsonObject map = new JsonObject();
-        assignments.forEach((id, names) -> {
-            JsonArray choices = new JsonArray();
-            for (String name : names)
-                choices.add(new com.google.gson.JsonPrimitive(namespace + ":" + scenes.get(name)));
-            map.add(id.toString(), choices);
-        });
+        assignments.forEach((id, names) -> map.add(id.toString(), references(names, namespace, assets)));
         JsonObject json = new JsonObject();
         json.addProperty("version", 1);
+        if (!titles.isEmpty()) json.add("titles", references(titles, namespace, assets));
         json.add("dimensions", map);
         byte[] bytes = json(json);
         if (bytes.length > DimensionManifest.MAX_BYTES) throw new IOException("Dimension map too large");
@@ -70,10 +84,12 @@ final class DimensionBundle {
         void write(String path, byte[] bytes) throws IOException;
     }
 
-    private void writeScenes(Output output, String prefix, String namespace, boolean settings) throws IOException {
-        for (Map.Entry<String, String> entry : scenes.entrySet()) {
-            File capture = new File(root, entry.getKey());
-            String folder = prefix + DimensionManifest.directory(namespace + ":" + entry.getValue());
+    private void writeScenes(Output output, boolean assets, String namespace, boolean settings) throws IOException {
+        String prefix = assets ? "config/txloader/load/" : "assets/";
+        for (String name : scenes.keySet()) {
+            File capture = new File(root, name);
+            String ref = reference(name, namespace, assets);
+            String folder = prefix + DimensionManifest.directory(ref);
             int[] size = new int[1];
             for (int i = 0; i < 6; i++) {
                 Path file = MenuPanorama.face(capture, i)
@@ -83,12 +99,13 @@ final class DimensionBundle {
                 output.copy(folder + file.getFileName(), file);
             }
             if (!settings) continue;
-            output.write(folder + "panorama.json", json(PanoramaPack.settings(PanoramaSettings.read(capture))));
+            String metadata = prefix + DimensionManifest.metadata(ref);
+            output.write(metadata + "panorama.json", json(PanoramaPack.settings(PanoramaSettings.read(capture))));
             Path mask = capture.toPath()
                 .resolve(CaptureVignette.FILE);
             if (Files.isRegularFile(mask)) {
                 ImportImages.readFile(mask, 0, new int[] { CaptureVignette.MASK_SIZE });
-                output.copy(folder + CaptureVignette.FILE, mask);
+                output.copy(metadata + CaptureVignette.FILE, mask);
             }
         }
     }
@@ -100,7 +117,7 @@ final class DimensionBundle {
         for (String name : scenes.keySet()) {
             if (!PanoramaFiles.validName(name)) throw new IOException("Invalid local panorama");
         }
-        byte[] map = manifest(namespace);
+        byte[] map = manifest(namespace, assets);
         if (assets) {
             Path stage = Files.createTempDirectory(destination, ".export-");
             try {
@@ -121,7 +138,8 @@ final class DimensionBundle {
                     }
                 };
                 output.write("config/panoramaxxing/dimensions/" + namespace + ".json", map);
-                writeScenes(output, "config/txloader/load/", namespace, settings);
+                writeScenes(output, true, namespace, settings);
+                if (!titles.isEmpty()) ModpackAssets.writeSnippet(stage, namespace, scenes.get(titles.get(0)));
                 return PackWriter.publish(stage, base, "");
             } catch (IOException | RuntimeException error) {
                 FileUtils.deleteDirectory(stage.toFile());
@@ -129,13 +147,10 @@ final class DimensionBundle {
             }
         }
 
-        File cover = MenuPanorama.face(
-            new File(
-                root,
-                scenes.keySet()
-                    .iterator()
-                    .next()),
-            0);
+        String coverName = titles.isEmpty() ? scenes.keySet()
+            .iterator()
+            .next() : titles.get(0);
+        File cover = MenuPanorama.face(new File(root, coverName), 0);
         return PackWriter.writeZip(destination, base, cover, zip -> {
             Output output = new Output() {
 
@@ -150,7 +165,7 @@ final class DimensionBundle {
                 }
             };
             output.write(DimensionManifest.PACK_PATH, map);
-            writeScenes(output, "assets/", namespace, settings);
+            writeScenes(output, false, namespace, settings);
         });
     }
 }

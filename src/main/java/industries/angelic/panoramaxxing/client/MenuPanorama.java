@@ -285,7 +285,9 @@ public final class MenuPanorama {
     }
 
     public static ResourceLocation[] faces(ResourceLocation[] original) {
-        return active() ? displayed().faces : original;
+        if (active()) return displayed().faces;
+        ResourceLocation[] title = PanoramaRenderer.pack().titleFaces;
+        return title == null ? original : title;
     }
 
     public static void bind(int index) {

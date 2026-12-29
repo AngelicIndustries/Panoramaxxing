@@ -31,6 +31,7 @@ final class DimensionScenes {
     private static final ResourceLocation MANIFEST = new ResourceLocation("panoramaxxing", "dimensions.json");
     private static final List<Map<Integer, List<Scene>>> resourcePacks = new ArrayList<>();
     private static List<Map<Integer, List<Scene>>> folders = Collections.emptyList();
+    private static final Map<String, List<String>> menuTitles = new HashMap<>();
     private static int revision;
     private static final Map<Integer, String> last = new HashMap<>();
 
@@ -50,19 +51,30 @@ final class DimensionScenes {
                 File archive = PanoramaPack.enabledFile(pack);
                 if (archive == null) continue;
                 try (InputStream input = pack.getInputStream(MANIFEST)) {
-                    Map<Integer, List<Scene>> map = parse(input, pack, archive);
+                    DimensionManifest manifest = DimensionManifest.read(input);
+                    if (archive.equals(PanoramaPack.loaded.source)) PanoramaPack.selectTitle(pack, manifest.titles);
+                    Map<Integer, List<Scene>> map = parse(manifest, pack, archive);
                     if (!map.isEmpty()) resourcePacks.add(map);
                 }
             } catch (IOException | RuntimeException e) {
                 LOG.warn("Ignoring dimension panoramas in {}", pack.getPackName(), e);
             }
         }
-        folders = installed();
+        menuTitles.clear();
+        folders = new ArrayList<>();
+        for (DimensionManifest manifest : installed()) {
+            if (manifest.titles.size() > 1) menuTitles.putIfAbsent(manifest.titles.get(0), manifest.titles);
+            folders.add(parse(manifest, null, null));
+        }
         revision++;
     }
 
-    private static List<Map<Integer, List<Scene>>> installed() {
-        List<Map<Integer, List<Scene>>> maps = new ArrayList<>();
+    static List<String> menuTitles(String first) {
+        return menuTitles.getOrDefault(first, Collections.emptyList());
+    }
+
+    private static List<DimensionManifest> installed() {
+        List<DimensionManifest> maps = new ArrayList<>();
         Path folder = config().resolve("panoramaxxing/dimensions");
         if (!Files.isDirectory(folder)) return maps;
         try (Stream<Path> files = Files.list(folder)) {
@@ -72,7 +84,7 @@ final class DimensionScenes {
                 .sorted()
                 .forEach(path -> {
                     try (InputStream input = Files.newInputStream(path)) {
-                        maps.add(parse(input, null, null));
+                        maps.add(DimensionManifest.read(input));
                     } catch (IOException | RuntimeException e) {
                         LOG.warn("Ignoring dimension panorama map {}", path, e);
                     }
@@ -83,26 +95,26 @@ final class DimensionScenes {
         return maps;
     }
 
-    private static Map<Integer, List<Scene>> parse(InputStream input, IResourcePack pack, File archive) {
+    private static Map<Integer, List<Scene>> parse(DimensionManifest manifest, IResourcePack pack, File archive) {
         Map<Integer, List<Scene>> map = new HashMap<>();
-        DimensionManifest.read(input)
-            .forEach((id, names) -> {
-                List<Scene> scenes = new ArrayList<>();
-                for (String name : names) {
-                    Scene scene = new Scene(name, pack, archive);
-                    // An incomplete pack entry must not lock the editor or hide a working local choice.
-                    if (pack == null || scene.hasPackFaces()) scenes.add(scene);
-                }
-                if (!scenes.isEmpty()) map.put(id, scenes);
-            });
+        manifest.dimensions.forEach((id, names) -> {
+            List<Scene> scenes = new ArrayList<>();
+            for (String name : names) {
+                if (pack == null && DimensionManifest.TITLE.equals(name)) continue;
+                Scene scene = new Scene(name, pack, archive);
+                // An incomplete pack entry must not lock the editor or hide a working local choice.
+                if (pack == null || scene.hasPackFaces()) scenes.add(scene);
+            }
+            if (!scenes.isEmpty()) map.put(id, scenes);
+        });
         return map;
     }
 
     static List<Integer> using(CmmScene menu) {
         // Re-read on Delete in case the author has just installed a new map.
         TreeSet<Integer> ids = new TreeSet<>();
-        for (Map<Integer, List<Scene>> map : installed()) {
-            map.forEach((id, choices) -> {
+        for (DimensionManifest manifest : installed()) {
+            parse(manifest, null, null).forEach((id, choices) -> {
                 for (Scene scene : choices) {
                     if (scene.directory.toAbsolutePath()
                         .normalize()
@@ -209,7 +221,9 @@ final class DimensionScenes {
                 Path path = directory.resolve(file);
                 return Files.isRegularFile(path) ? Files.newInputStream(path) : null;
             }
-            ResourceLocation location = new ResourceLocation(prefix + file);
+            String resource = DimensionManifest.TITLE.equals(name) && !file.startsWith("panorama_") ? "panoramaxxing:"
+                : prefix;
+            ResourceLocation location = new ResourceLocation(resource + file);
             return pack.resourceExists(location) ? pack.getInputStream(location) : null;
         }
 

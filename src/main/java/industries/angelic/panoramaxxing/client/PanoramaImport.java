@@ -38,6 +38,7 @@ final class PanoramaImport extends PanoramaScroll {
 
     private final Mode mode;
     private PanoramaSettings duplicateSettings;
+    private String activePrefix;
     private final Path root = MenuPanorama.root()
         .toPath();
     private final ExecutorService worker = Executors.newSingleThreadExecutor(task -> {
@@ -77,8 +78,10 @@ final class PanoramaImport extends PanoramaScroll {
         return screen;
     }
 
-    static PanoramaImport fromActivePack(PanoramaGallery gallery, File file) {
-        return new PanoramaImport(gallery, file, Mode.ACTIVE_PACK);
+    static PanoramaImport fromActivePack(PanoramaGallery gallery, PanoramaPack pack) {
+        PanoramaImport screen = new PanoramaImport(gallery, pack.source, Mode.ACTIVE_PACK);
+        screen.activePrefix = pack.facePrefix;
+        return screen;
     }
 
     private PanoramaImport(PanoramaGallery gallery, File source, Mode mode) {
@@ -108,7 +111,7 @@ final class PanoramaImport extends PanoramaScroll {
             scan = worker.submit(() -> switch (mode) {
                 case PACKS -> PackImporter.scan(folder);
                 case FILE -> PackImporter.inspectAll(source);
-                case ACTIVE_PACK -> PackImporter.mainScene(source);
+                case ACTIVE_PACK -> PackImporter.mainScene(source, activePrefix);
                 case DUPLICATE -> PackImporter.local(source, duplicateSettings);
             });
         }
