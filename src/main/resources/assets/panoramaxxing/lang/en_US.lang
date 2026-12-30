@@ -140,6 +140,7 @@ panoramaxxing.gallery.resourcepacks=Resourcepacks
 panoramaxxing.toast.locked=Resource pack active
 panoramaxxing.gallery.empty=No saved panoramas
 panoramaxxing.gallery.capture=Run /panorama to capture your first view.
+panoramaxxing.gallery.captureKey=Run /panorama or press %s to capture.
 panoramaxxing.gallery.invalid=Cannot open this panorama
 panoramaxxing.gallery.unavailable=Unavailable
 

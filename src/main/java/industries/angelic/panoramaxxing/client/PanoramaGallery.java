@@ -32,6 +32,7 @@ public final class PanoramaGallery extends PanoramaScroll {
     private static final int DIMENSIONS = 6, USE_DEFAULT = 7, DONE = 8, EXPORT_PACK = 9;
     private final GallerySelection selection;
     private GuiButton reset;
+    private String captureHint;
     private GuiCheckBox checked, unchecked;
     private static final int TOP = 36, FOOTER = 66, GAP = 6;
     private static final int GREEN = 0xFF55FF55, YELLOW = 0xFFFFFF55;
@@ -89,12 +90,14 @@ public final class PanoramaGallery extends PanoramaScroll {
             .playSound(PositionedSoundRecord.func_147674_a(new ResourceLocation("gui.button.press"), 1));
     }
 
-    private static String text(String key) {
-        return I18n.format("panoramaxxing.gallery." + key);
+    private static String text(String key, Object... args) {
+        return I18n.format("panoramaxxing.gallery." + key, args);
     }
 
     @Override
     public void initGui() {
+        String shortcut = PanoramaCapture.shortcut();
+        captureHint = shortcut == null ? text("capture") : text("captureKey", shortcut);
         if (worker == null) {
             worker = Executors.newSingleThreadExecutor(runnable -> {
                 Thread thread = new Thread(runnable, "Panoramaxxing thumbnails");
@@ -453,7 +456,7 @@ public final class PanoramaGallery extends PanoramaScroll {
                 0xFFFFFF);
             drawCenteredString(
                 fontRendererObj,
-                text(onlyFavourites ? "starHint" : "capture"),
+                onlyFavourites ? text("starHint") : captureHint,
                 width / 2,
                 (TOP + bottom) / 2 + 3,
                 0xFFFFFF);

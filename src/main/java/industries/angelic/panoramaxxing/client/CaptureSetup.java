@@ -10,15 +10,15 @@ import org.lwjgl.input.Mouse;
 
 final class CaptureSetup extends GuiScreen {
 
-    private static final int TAKE = 0, CANCEL = 1, REVIEW = 2, APPLY = 3;
+    private static final int TAKE = 0, CANCEL = 1, REVIEW = 2, APPLY = 3, DELETE = 4;
     private static final int[] SIZES = { 512, 1024, 2048 };
     private static final int WIDTH = 248, SETUP_HEIGHT = 178, STATUS_HEIGHT = 158;
     private final PanoramaCapture capture;
     private final CaptureToast progress;
     private GuiTextField name;
     private String requested;
-    private boolean finished;
-    private GuiButton take, cancel, apply;
+    private boolean finished, deleteFailed;
+    private GuiButton take, cancel, apply, delete;
     private boolean leftHeld, polledCancel;
     private int size = 1024;
 
@@ -81,16 +81,21 @@ final class CaptureSetup extends GuiScreen {
 
     private void statusButtons() {
         buttonList.clear();
-        apply = null;
+        apply = delete = null;
         int x = width / 2 - 112, y = (height - STATUS_HEIGHT) / 2;
         if (progress.saved() != null) {
             buttonList.add(new GuiButton(REVIEW, x, y + 104, 92, 20, text("review")));
             apply = new GuiButton(APPLY, x + 96, y + 104, 128, 20, I18n.format("panoramaxxing.preview.apply"));
             apply.enabled = !PanoramaPack.locked();
             buttonList.add(apply);
+            delete = new IconButton(DELETE, x + 204, y + 128, IconButton.Icon.DELETE);
+            delete.enabled = !Favourites.isStarred(progress.saved());
+            buttonList.add(delete);
+            cancel = new GuiButton(CANCEL, x, y + 128, 200, 20, I18n.format("gui.done"));
+        } else {
+            String label = I18n.format(progress.busy() ? "gui.cancel" : "gui.done");
+            cancel = new GuiButton(CANCEL, width / 2 - 75, y + 128, 150, 20, label);
         }
-        String label = I18n.format(progress.busy() ? "gui.cancel" : "gui.done");
-        cancel = new GuiButton(CANCEL, width / 2 - 75, y + 128, 150, 20, label);
         buttonList.add(cancel);
     }
 
@@ -108,6 +113,17 @@ final class CaptureSetup extends GuiScreen {
                 progress.finish("invalid", null);
                 statusButtons();
             }
+        } else if (button.id == DELETE) {
+            String saved = progress.saved();
+            String warning = I18n.format("panoramaxxing.gallery.deleteWarning");
+            mc.displayGuiScreen(
+                new PanoramaDelete(saved, warning, PanoramaConfig.dimensionsUsing(saved), false, confirmed -> {
+                    deleteFailed = confirmed && !MenuPanorama.delete(saved);
+                    if (confirmed && !deleteFailed) {
+                        progress.clear();
+                        mc.displayGuiScreen(null);
+                    } else mc.displayGuiScreen(this);
+                }));
         } else if (button.id == APPLY) {
             mc.displayGuiScreen(null);
             capture.use(progress.saved());
@@ -199,7 +215,7 @@ final class CaptureSetup extends GuiScreen {
     void drawStatus(int mouseX, int mouseY) {
         int x = width / 2 - 112, y = (height - STATUS_HEIGHT) / 2;
         String saved = progress.saved();
-        frame(y, STATUS_HEIGHT, progress.label());
+        frame(y, STATUS_HEIGHT, deleteFailed ? I18n.format("panoramaxxing.gallery.deleteError") : progress.label());
         int rowY = y + (progress.busy() || saved != null ? 46 : 58);
         drawRect(x - 1, rowY - 1, x + 33, rowY + 33, 0xFFA0A0A0);
         drawRect(x, rowY, x + 32, rowY + 32, 0xFF000000);
@@ -217,7 +233,15 @@ final class CaptureSetup extends GuiScreen {
         }
         if (apply != null) apply.enabled = !PanoramaPack.locked();
         super.drawScreen(mouseX, mouseY, 0);
-        if (apply != null && !apply.enabled && apply.func_146115_a()) {
+        if (delete != null && delete.func_146115_a()) {
+            String hint = I18n
+                .format(delete.enabled ? "panoramaxxing.gallery.delete" : "panoramaxxing.gallery.unstarFirst");
+            drawHoveringText(
+                PanoramaGallery.nameTooltip(fontRendererObj, hint, mouseX, width),
+                mouseX,
+                mouseY,
+                fontRendererObj);
+        } else if (apply != null && !apply.enabled && apply.func_146115_a()) {
             String locked = I18n.format("panoramaxxing.gallery.locked");
             drawHoveringText(
                 PanoramaGallery.nameTooltip(fontRendererObj, locked, mouseX, width),

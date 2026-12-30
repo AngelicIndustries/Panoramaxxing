@@ -1,6 +1,7 @@
 package industries.angelic.panoramaxxing.client;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.settings.GameSettings;
 import net.minecraft.client.settings.KeyBinding;
 
 import org.apache.logging.log4j.LogManager;
@@ -30,6 +31,13 @@ public final class CaptureKey {
         return new KeyBinding("panoramaxxing.capture.key", Keyboard.KEY_NONE, "key.categories.misc");
     }
 
+    static String displayName(KeyBinding binding) {
+        int code = binding.getKeyCode();
+        if (code == Keyboard.KEY_NONE) return null;
+        String name = GameSettings.getKeyDisplayString(code);
+        return binding == combo ? Controlling.displayName(name) : name;
+    }
+
     public static boolean replacesScreenshot() {
         if (combo == null || combo.getKeyCode() != Keyboard.getEventKey() || !combo.getIsKeyPressed()) return false;
         Minecraft mc = Minecraft.getMinecraft();
@@ -38,6 +46,14 @@ public final class CaptureKey {
     }
 
     private static final class Controlling {
+
+        static String displayName(String key) {
+            ComboModifier modifier = ControllingApi.getComboModifier(combo);
+            return modifier == ComboModifier.NONE ? key
+                : modifier.toInternal()
+                    .getDisplayName() + "+"
+                    + key;
+        }
 
         static KeyBinding create() {
             if (!ControllingApi.supportsComboKeyBinding(Minecraft.getMinecraft().gameSettings.keyBindScreenshot))

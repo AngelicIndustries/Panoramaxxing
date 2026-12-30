@@ -46,6 +46,10 @@ public final class PanoramaCapture extends CommandBase {
     private CaptureSetup setup;
     private final CaptureToast progress = new CaptureToast();
 
+    static String shortcut() {
+        return CaptureKey.displayName(instance.key);
+    }
+
     public static boolean click(int x, int y) {
         return instance != null && instance.toast.click(x, y);
     }
