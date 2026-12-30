@@ -56,14 +56,6 @@ public final class PanoramaConfig {
         LegacyBlur.connect();
         PickerCompat.connect();
         config = new Configuration(file);
-        if (config.hasKey(CATEGORY, "sharpPanorama")) {
-            Property legacy = config.getCategory(CATEGORY)
-                .remove("sharpPanorama");
-            if (!config.hasKey(CATEGORY, "blurStrength") && legacy.getBoolean(false)) {
-                config.get(CATEGORY, "blurStrength", PanoramaBlur.DEFAULT.strength)
-                    .setValue(0);
-            }
-        }
         config.setCategoryPropertyOrder(
             CATEGORY,
             new ArrayList<>(
@@ -164,14 +156,6 @@ public final class PanoramaConfig {
                 .toArray(String[]::new));
         try {
             PanoramaBlur.Type preset = PanoramaBlur.Type.valueOf(type.getString());
-            Property old = config.getCategory(CATEGORY)
-                .remove("useBlurLegacyRadius");
-            if (old != null && old.getBoolean(true) && preset == PanoramaBlur.Type.BlurLegacy && strength > 0) {
-                strength = LegacyStyle.DEFAULT_RADIUS;
-                config.getCategory(CATEGORY)
-                    .get("blurStrength")
-                    .setValue(strength);
-            }
             blur = new PanoramaBlur(preset, strength);
         } catch (IllegalArgumentException invalid) {
             type.setValue(PanoramaBlur.DEFAULT.type.name());

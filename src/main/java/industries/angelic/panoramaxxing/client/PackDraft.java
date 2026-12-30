@@ -56,25 +56,18 @@ final class PackDraft {
         try (InputStream input = pack.open(path)) {
             manifest = DimensionManifest.read(input, true);
         }
-        String base = PackWriter.fileName(manifest.packName);
-        name = base.isEmpty() ? PackWriter.fileName(source.getName()) : base;
-        // Early combined packs shipped a vanilla title without listing it in the map.
-        if (!assets && manifest.titles.isEmpty() && pack.has(PackImporter.FACES + "0.png"))
-            manifest.titles.add(DimensionManifest.TITLE);
+        name = PackWriter.fileName(manifest.packName);
+        namespace = manifest.namespace;
+        if (name.isEmpty() || !ModpackAssets.valid(namespace)) throw new Problem("invalid", "");
         for (String ref : manifest.titles) scenes.computeIfAbsent(ref, Scene::new);
         for (List<String> refs : manifest.dimensions.values()) {
             for (String ref : refs) scenes.computeIfAbsent(ref, Scene::new);
         }
         if (scenes.isEmpty()) throw new Problem("empty", "");
-        String domain = manifest.namespace;
         for (String ref : scenes.keySet()) {
-            if (DimensionManifest.TITLE.equals(ref)) continue;
-            String next = ref.substring(0, ref.indexOf(':'));
-            if (!domain.isEmpty() && !next.equals(domain)) throw new Problem("domains", "");
-            domain = next;
+            if (!DimensionManifest.TITLE.equals(ref) && !ref.startsWith(namespace + ":"))
+                throw new Problem("domains", "");
         }
-        namespace = domain.isEmpty() ? "modpack" : domain;
-        if (!ModpackAssets.valid(namespace)) throw new Problem("invalid", "");
     }
 
     private static String findManifest(Path folder) throws IOException {

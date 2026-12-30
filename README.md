@@ -189,9 +189,10 @@ returns to the last view you set by hand.
 * **Motion** switches between Vanilla and Idle Camera. Vanilla rotates at the selected speed.
   Zero stops rotation and negative values reverse it. **Reset speed** restores the configured
   speed without restarting the pan.
-  Idle Camera uses An Extra Touch's sway and fades. Adjust delay, intensity, frequency
-  and both fade times. **Reset sway** restores all five defaults. Moving the mouse or
-  pressing a key eases the view back before sway can resume.
+  Idle Camera uses An Extra Touch's sway pattern. **Start delay** runs once when
+  playback starts, then **Fade in** brings the sway up to full intensity. Mouse
+  and keyboard activity leave the timer running. **Reset sway** restores the
+  default delay, intensity, frequency and fade-in time.
 * In **Effects**, click **Blur**, **Gradient** or **Filter** to cycle through the choices.
   Set blur strength to zero to turn it off. Greyscale and Sepia have a separate strength
   slider. Use **< Effects** or Esc to return from a detail panel.
@@ -284,8 +285,7 @@ While a panorama pack is active, `/panorama use` leaves the selection unchanged.
 Open **Mods > Panoramaxxing > Config** and choose **Blur strength** (0 to 100) and
 **Blur type** (Vanilla, Gaussian, Box or Blur Legacy when available). Click **Done** to apply. Strength `0` draws the
 scene at display resolution with no blur. Vanilla at `50` keeps the original menu renderer unless a colour filter or Blur Legacy gradient is active.
-Older configs with `sharpPanorama=true` migrate to strength `0`. Older packs with
-`sharp=true` also use zero. Otherwise a pack with no blur settings follows your config.
+A pack with no blur settings follows your config.
 
 With a compatible **Blur Legacy** build, edit the panorama in **Effects**. The gallery gear
 opens Panoramaxxing's own config. Its **Blur Legacy effects** section sets defaults for
@@ -305,8 +305,9 @@ panoramas. Editing or importing a shot leaves the regular in-game blur settings 
   the effect active. With the FluxLoading panorama enabled, fade-out starts when
   the loading overlay begins to fade. Closing a normal menu stops drawing immediately.
 
-Exports store the optional radius in `appearance.blurLegacyRadius`, gradient choice in
-`appearance.legacyGradient` and style in `appearance.blurLegacy`. Clients without the
+Exports store the Blur Legacy preset as `appearance.blurType` set to `BlurLegacy`
+and its radius in `appearance.blurStrength`. The gradient choice lives in
+`appearance.legacyGradient` and its style in `appearance.blurLegacy`. Clients without the
 API use Vanilla 50 for nonzero Blur Legacy radii, preserving the zero setting.
 
 **Colour filter** defaults to None. Greyscale and Sepia use OpenGL 2.0 and apply only
@@ -413,9 +414,9 @@ format. Leaving the exporter discards the draft. Personal assignments stay intac
    review the export options and save a new copy.
 
 The loader expects a Gallery export with one panorama map and one namespace.
-For a single panorama use **Import** instead. Older ZIPs fall back to their
-filename and use `modpack` if there are no named scenes to infer a namespace
-from. The loader matches all six PNG files by content, including any exported
+**Start from...** reads the exported `packName` and `namespace` and uses the
+`titles` list for menu panoramas. For a single panorama use **Import** instead.
+The loader matches all six PNG files by content, including any exported
 appearance settings and vignette. A different edit gets a separate gallery
 entry. Name conflicts get a numbered suffix. A missing or unreadable scene
 stops the load before it can replace the draft.
@@ -423,11 +424,14 @@ stops the load before it can replace the draft.
 #### Dimension pack layout
 
 Use the same JSON in either layout. Here the Nether alternates between two scenes.
-The Overworld always shows the valley.
+The Overworld always shows the valley. Hand-written maps only need `packName`
+and `namespace` if you want to reopen them in the export editor.
 
 ```json
 {
   "version": 1,
+  "packName": "Landscapes",
+  "namespace": "example",
   "dimensions": {
     "-1": ["example:lava", "example:basalt"],
     "0": ["example:valley"]

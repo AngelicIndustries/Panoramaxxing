@@ -40,11 +40,9 @@ final class PanoramaBlur {
     final int strength;
 
     PanoramaBlur(Type type, int strength) {
-        if (strength < (type == Type.BlurLegacy ? -1 : 0) || strength > 100)
-            throw new IllegalArgumentException("Invalid blur strength");
+        if (strength < 0 || strength > 100) throw new IllegalArgumentException("Invalid blur strength");
         this.type = type;
-        // Older drafts used -1 for a radius inherited from Blur Legacy.
-        this.strength = strength == -1 ? LegacyStyle.DEFAULT_RADIUS : strength;
+        this.strength = strength;
     }
 
     boolean nativeBlur() {

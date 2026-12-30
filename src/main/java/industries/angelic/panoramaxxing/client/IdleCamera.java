@@ -1,19 +1,16 @@
 package industries.angelic.panoramaxxing.client;
 
-import org.lwjgl.input.Mouse;
-
 import com.google.gson.JsonObject;
 
 /** Idle motion is a temporary offset from the opening view. Never save it as the camera. */
-public final class IdleCamera {
+final class IdleCamera {
 
     enum Setting {
 
         DELAY("delay", 0.15, 0, 60, " s"),
         INTENSITY("intensity", 0.6, 0, 10, ""),
         FREQUENCY("frequency", 0.16, 0.01, 2, " Hz"),
-        FADE_IN("fadeIn", 5, 0, 20, " s"),
-        FADE_OUT("fadeOut", 0.75, 0, 20, " s");
+        FADE_IN("fadeIn", 5, 0, 20, " s");
 
         final String key, unit;
         final double initial, min, max;
@@ -69,19 +66,12 @@ public final class IdleCamera {
         }
     }
 
-    private static long input;
-    private int mouseX, mouseY;
-    private long last, seenInput;
-    private double elapsed, lastAction, factor, target;
+    private boolean running;
+    private long started;
     float yaw, pitch;
 
-    public static void activity() {
-        input++;
-    }
-
     void reset() {
-        last = 0;
-        elapsed = lastAction = factor = target = 0;
+        running = false;
         yaw = pitch = 0;
     }
 
@@ -90,31 +80,20 @@ public final class IdleCamera {
             reset();
             return;
         }
-        int x = Mouse.getX(), y = Mouse.getY();
-        boolean moved = x != mouseX || y != mouseY || seenInput != input;
-        mouseX = x;
-        mouseY = y;
-        seenInput = input;
-        if (last != 0) advance(options, (now - last) / 1_000_000_000.0, moved);
-        last = now;
-    }
+        if (!running) {
+            started = now;
+            running = true;
+        }
 
-    // Match An Extra Touch's CameraHandler, including letting a fade-out finish before restarting.
-    void advance(Options options, double seconds, boolean moved) {
-        if (seconds <= 0) return;
-        boolean first = elapsed == 0;
-        elapsed += seconds;
-        if (first || moved) lastAction = elapsed;
-        if (first) return;
-
-        if (elapsed - lastAction < (float) options.get(Setting.DELAY)) target = 0;
-        else if (factor == target) target = 1;
-
-        double length = (float) options.get(target > 0 ? Setting.FADE_IN : Setting.FADE_OUT);
-        double step = length > 0 ? seconds / length : 1;
-        if (factor < target) factor = Math.min(factor + step, target);
-        else if (factor > target) factor = Math.max(factor - step, target);
-
+        // Anchor the delay and fade to playback so frame rate and menu input cannot restart them.
+        double elapsed = (now - started) / 1_000_000_000.0;
+        double active = elapsed - options.get(Setting.DELAY);
+        if (active < 0) {
+            yaw = pitch = 0;
+            return;
+        }
+        double length = options.get(Setting.FADE_IN);
+        double factor = length == 0 ? 1 : Math.min(1, active / length);
         float t = (float) (elapsed * (float) options.get(Setting.FREQUENCY));
         double scale = (float) options.get(Setting.INTENSITY) * Math.pow(factor, 3);
         pitch = (float) (SwayNoise.noise(t, 420) * scale);

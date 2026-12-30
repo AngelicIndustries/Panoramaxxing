@@ -717,7 +717,7 @@ final class PanoramaPreview extends GuiScreen {
         float follow = (float) (1 - Math.exp(-seconds * 32));
         yaw += (targetYaw - yaw) * follow;
         pitch += (targetPitch - pitch) * follow;
-        idle.update(playButton.playing && !dragging ? settings.idle : null, now);
+        idle.update(playButton.playing ? settings.idle : null, now);
         if (playButton.playing && !dragging && settings.idle == null) {
             int rate = backgroundOnly && (layout == null || layout.speed == 0) ? 1 : layout.speed;
             float spin = (float) (seconds * settings.speed() * rate);

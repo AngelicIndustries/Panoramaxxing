@@ -90,11 +90,8 @@ public final class PanoramaPack {
         root.add("rotation", rotation);
         JsonObject appearance = new JsonObject();
         boolean legacy = blur.type == PanoramaBlur.Type.BlurLegacy;
-        // Older readers still get a valid vanilla preset, including the zero-strength case.
-        appearance.addProperty("blurType", legacy ? "Vanilla" : blur.type.name());
-        appearance
-            .addProperty("blurStrength", legacy && blur.strength != 0 ? PanoramaBlur.DEFAULT.strength : blur.strength);
-        if (legacy) appearance.addProperty("blurLegacyRadius", blur.strength);
+        appearance.addProperty("blurType", blur.type.name());
+        appearance.addProperty("blurStrength", blur.strength);
         if (legacy || settings.selectedLegacyGradient()) appearance.add(
             "blurLegacy",
             settings.style()
@@ -167,13 +164,6 @@ public final class PanoramaPack {
                         .getAsString())
                     : PanoramaBlur.DEFAULT.type;
                 pack.settings.blur = new PanoramaBlur(type, (int) strength);
-            } else if (Boolean.TRUE.equals(flag(appearance, "sharp"))) {
-                pack.settings.blur = PanoramaBlur.OFF;
-            }
-            if (appearance.has("blurLegacyRadius")) {
-                double radius = number(appearance, "blurLegacyRadius", -1, 100);
-                if (radius == Math.rint(radius))
-                    pack.settings.blur = new PanoramaBlur(PanoramaBlur.Type.BlurLegacy, (int) radius);
             }
             if (appearance.has("blurLegacy") && appearance.get("blurLegacy")
                 .isJsonObject()) pack.settings.legacy = LegacyStyle.read(appearance.getAsJsonObject("blurLegacy"));
