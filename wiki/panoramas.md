@@ -23,6 +23,8 @@ before deleting the new shot.
 * With [GTNH Freecam](https://github.com/GTNewHorizons/Freecam), hold **F4** and tap **1** through **9**
   to place a tripod. Repeat the shortcut to return to it during the same session.
   Turn off **Hide self in Freecam** to include your character.
+* Panoramaxxing hides [An Extra Touch](https://github.com/AngelicIndustries/AnExtraTouch)
+  breath particles during capture. You can leave breath enabled in game.
 * Give distant chunks time to generate. Capture waits briefly for pending terrain and
   lighting, then uses the available view. A warning means the scene may still be changing.
 * Shader captures can pause the client, especially at 2048 pixels. Reflections and shadows

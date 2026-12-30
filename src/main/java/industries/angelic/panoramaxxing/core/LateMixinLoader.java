@@ -29,6 +29,7 @@ public final class LateMixinLoader implements ILateMixinLoader {
             mixins.add("custommainmenu.AccessorActionOpenGUI");
         }
         if (loadedMods.contains("angelica")) mixins.add("angelica.MixinPanoramaRenderer");
+        if (loadedMods.contains("anextratouch")) mixins.add("anextratouch.MixinBreathHandler");
         if (loadedMods.contains("fluxloading")) mixins.add("fluxloading.MixinWorldLoadingScreenOverhaul");
         if (loadedMods.contains("angellib")) {
             mixins.add("angellib.MixinLegacyPanoramaOverlay");
