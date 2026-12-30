@@ -1,4 +1,4 @@
-package industries.angelic.panoramaxxing.mixins.early.angelica;
+package industries.angelic.panoramaxxing.mixins.early.minecraft;
 
 import net.minecraft.client.renderer.EntityRenderer;
 import net.minecraft.client.renderer.RenderGlobal;
@@ -13,6 +13,8 @@ import com.gtnewhorizons.angelica.rendering.celeritas.CeleritasWorldRenderer;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 
+import cpw.mods.fml.common.Loader;
+import industries.angelic.panoramaxxing.client.BeddiumCapture;
 import industries.angelic.panoramaxxing.client.CubeCapture;
 
 @Mixin(EntityRenderer.class)
@@ -56,13 +58,14 @@ public abstract class MixinTerrainCapture {
     @Unique
     private static int panoramaxxing$readySections() {
         try {
+            if (Loader.isModLoaded("beddium")) return BeddiumCapture.settleSections();
             CeleritasWorldRenderer renderer = CeleritasWorldRenderer.getInstanceOrNull();
             AngelicaRenderSectionManager sections = renderer == null ? null : renderer.getRenderSectionManager();
             if (sections == null) return 0;
             if (sections.needsUpdate() || !renderer.isTerrainRenderComplete()) return -1;
             return sections.getVisibleChunkCount();
         } catch (NoClassDefFoundError | NoSuchMethodError ignored) {
-            // Older Angelica versions keep the original three terrain updates per face.
+            // Older renderers keep the original three terrain updates per face.
             return 0;
         }
     }

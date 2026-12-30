@@ -37,13 +37,19 @@ public final class EarlyMixinLoader implements IFMLLoadingPlugin, IEarlyMixinLoa
         mixins.add("minecraft.MixinScreenshotKey");
         mixins.add("minecraft.MixinEntityRenderer");
         mixins.add("minecraft.MixinRenderManager");
+        if (loadedCoreMods.contains("com.falsepattern.falsetweaks.asm.CoreLoadingPlugin")) {
+            mixins.add("minecraft.AccessorClippingHelper");
+            mixins.add("minecraft.MixinCaptureFrustum");
+        }
         if (loadedCoreMods.contains("com.gtnewhorizons.angelica.loading.AngelicaTweaker")) {
             mixins.add("angelica.MixinCeleritasWorldRenderer");
-            mixins.add("angelica.MixinTerrainCapture");
+            mixins.add("minecraft.MixinTerrainCapture");
             mixins.add("angelica.MixinRenderTargets");
             mixins.add("angelica.MixinShaderTimer");
             mixins.add("angelica.MixinSystemTimeUniforms");
             mixins.add("angelica.MixinProgramSource");
+        } else if (loadedCoreMods.contains("com.ventooth.beddium.asm.CoreLoadingPlugin")) {
+            mixins.add("minecraft.MixinTerrainCapture");
         }
         return mixins;
     }

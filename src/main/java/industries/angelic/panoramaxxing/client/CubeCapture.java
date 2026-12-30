@@ -15,6 +15,8 @@ import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL30;
 
 import com.gtnewhorizons.angelica.api.shaders.ShaderPacks;
+import com.ventooth.swansong.api.ShaderStateInfo;
+import com.ventooth.swansong.shader.ShaderEngine;
 
 import cpw.mods.fml.common.Loader;
 import industries.angelic.panoramaxxing.mixins.early.minecraft.AccessorMinecraft;
@@ -60,7 +62,16 @@ public final class CubeCapture {
         return !measuring;
     }
 
-    private static boolean shadersActive() {
+    private static boolean swanSongActive() {
+        if (!Loader.isModLoaded("swansong")) return false;
+        try {
+            return ShaderStateInfo.isInitialized();
+        } catch (NoClassDefFoundError | NoSuchMethodError ignored) {
+            return false;
+        }
+    }
+
+    private static boolean angelicaShadersActive() {
         if (Loader.isModLoaded("angelica")) {
             try {
                 return ShaderPacks.isInUse();
@@ -73,8 +84,11 @@ public final class CubeCapture {
 
     static CubeCapture render(Minecraft mc, int outputSize, int maxSize, float partialTicks, boolean distantTerrain,
         CaptureToast toast) {
-        boolean shaders = shadersActive();
-        int passes = shaders ? SHADER_SAMPLES : distantTerrain ? 2 : 1;
+        boolean swanSong = swanSongActive();
+        boolean shaders = swanSong || angelicaShadersActive();
+        // Beddium finishes the visibility graph on a later pass after a camera turn.
+        boolean warmTerrain = distantTerrain || Loader.isModLoaded("beddium");
+        int passes = shaders ? SHADER_SAMPLES : warmTerrain ? 2 : 1;
         BufferedImage vignette = null;
         int padded = outputSize + outputSize / 4;
         int size = shaders && padded <= maxSize ? padded : outputSize;
@@ -82,6 +96,11 @@ public final class CubeCapture {
         GameSettings settings = mc.gameSettings;
         int width = mc.displayWidth, height = mc.displayHeight;
         boolean hidden = settings.hideGUI, anaglyph = settings.anaglyph;
+        // SwanSong rebinds its cached final target only when its scaled view changes.
+        // Leave a distinct size even at half quality when the window matches the padded face.
+        if (swanSong && size > outputSize && Math.abs(width - size) < 2 && Math.abs(height - size) < 2) {
+            size -= 4;
+        }
         int perspective = settings.thirdPersonView;
         float yaw = camera.rotationYaw, prevYaw = camera.prevRotationYaw;
         float pitch = camera.rotationPitch, prevPitch = camera.prevRotationPitch;
@@ -104,6 +123,9 @@ public final class CubeCapture {
             settings.thirdPersonView = 0;
             settings.anaglyph = false;
             projectionScale = (double) size / outputSize;
+            // SwanSong caches the final shader pass target before RenderTickEvent.START.
+            // Rebind it to the square target, then back to the game before normal rendering.
+            if (swanSong) ShaderEngine.beginRenderAll();
             rendering = true;
             for (int face = 0; face < 6; face++) {
                 toast.rendering(main, width, height, face);
@@ -145,13 +167,17 @@ public final class CubeCapture {
             mc.displayWidth = width;
             mc.displayHeight = height;
             ((AccessorMinecraft) mc).panoramaxxing$setFramebuffer(main);
-            if (target != null) target.deleteFramebuffer();
-            OpenGlHelper.func_153171_g(OpenGlHelper.field_153198_e, binding);
-            GL11.glMatrixMode(GL11.GL_MODELVIEW);
-            GL11.glPopMatrix();
-            GL11.glMatrixMode(GL11.GL_PROJECTION);
-            GL11.glPopMatrix();
-            GL11.glPopAttrib();
+            try {
+                if (swanSong && target != null) ShaderEngine.beginRenderAll();
+            } finally {
+                if (target != null) target.deleteFramebuffer();
+                OpenGlHelper.func_153171_g(OpenGlHelper.field_153198_e, binding);
+                GL11.glMatrixMode(GL11.GL_MODELVIEW);
+                GL11.glPopMatrix();
+                GL11.glMatrixMode(GL11.GL_PROJECTION);
+                GL11.glPopMatrix();
+                GL11.glPopAttrib();
+            }
         }
     }
 

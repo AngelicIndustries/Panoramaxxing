@@ -2,6 +2,14 @@
 
 repositories {
     maven {
+        name = "Ventooth Releases"
+        url "https://mvn.ventooth.com/releases"
+        content {
+            includeModule("com.ventooth", "swansong-mc1.7.10")
+            includeModule("com.ventooth", "beddium-mc1.7.10")
+        }
+    }
+    maven {
         name = "Angelic Maven"
         url "https://maven.angelic.industries/releases"
     }

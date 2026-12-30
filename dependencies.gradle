@@ -20,6 +20,8 @@ dependencies {
     }
     runtimeOnlyNonPublishable("industries.angelic.vrap:vrap:1.0.2:dev")
     devOnlyNonPublishable("com.github.GTNewHorizons:Controlling:2.2.4:dev") { transitive = false }
+    compileOnly("com.ventooth:beddium-mc1.7.10:1.3.0-j8:dev") { transitive = false }
+    compileOnly("com.ventooth:swansong-mc1.7.10:1.3.7:dev") { transitive = false }
     devOnlyNonPublishable("com.github.GTNewHorizons:Angelica:2.2.56:dev")
     // Supernova falls back to scalar light without ChunkAPI.
     runtimeOnlyNonPublishable("com.falsepattern:chunkapi-mc1.7.10:0.8.4:dev") { transitive = false }

@@ -4,7 +4,7 @@ Turn a view from your Minecraft world into a moving main menu background.
 
 ## Features
 
-* Capture a 360-degree panorama with or without [Angelica](https://github.com/GTNewHorizons/Angelica) shaders.
+* Capture a 360-degree panorama in vanilla, with [Angelica](https://github.com/GTNewHorizons/Angelica) or with [SwanSong](https://github.com/vfx-dev/SwanSong) shaders.
 * Preview the view behind your menu buttons, adjust the camera and effects, and shuffle favourites at startup.
 * Import panoramas or share them as Java Edition resource packs.
 * Keep the camera moving across menus with [ClearMyBackground](https://github.com/RuiXuqi/ClearMyBackground).

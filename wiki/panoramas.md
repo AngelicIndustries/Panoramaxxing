@@ -30,6 +30,19 @@ before deleting the new shot.
 * Shader captures can pause the client, especially at 2048 pixels. Reflections and shadows
   can vary by direction. Keep `vignette.png` with the six faces if Panoramaxxing saved one.
 
+## SwanSong
+
+Choose a shader pack that already renders correctly in your world. Panoramaxxing uses
+the active pack. On a GeForce RTX 4070 Ti with SwanSong 1.3.7, Beddium and FalseTweaks,
+we tested the following packs at their default settings.
+
+* [Miniature Shader 2.19](https://modrinth.com/shader/miniature-shader/version/LWmZ94RG)
+* [Aragorn's Light Shader 1.0.1](https://modrinth.com/shader/aragorns-light-shader/version/oyOpTyyp)
+* [Cinematic Color Correction 3.1](https://modrinth.com/shader/cinematic-color-correction/version/EYZyCjXF)
+* [RetroVision 1.0](https://modrinth.com/shader/retrovision/version/MEu4fjJq)
+
+These four were tested without RPLE. If you use RPLE, check that your shader pack supports it.
+
 ## Imports
 
 Use the folder button in the gallery to import from an installed resource pack
