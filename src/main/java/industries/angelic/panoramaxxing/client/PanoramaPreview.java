@@ -33,7 +33,7 @@ final class PanoramaPreview extends GuiScreen {
     private static final String PREFIX = "panoramaxxing.preview.";
     private static final int APPLY = 0, MENU = 1, PLAY = 2, DEFAULTS = 3, BACK = 4, INSPECT = 5, USE_VIEW = 6,
         EXPORT = 7, SHOW_EFFECTS = 8, SAVE = 9, UNDO = 10, REDO = 11, SPEED = 13, YAW = 14, PITCH = 15, FOV = 16,
-        TOOL = 20, MOTION_MODE = 23, RESET_SPEED = 24, RESET_SWAY = 25, SWAY = 26;
+        INSPECT_MENU = 17, VISIBILITY = 18, TOOL = 20, MOTION_MODE = 23, RESET_SPEED = 24, RESET_SWAY = 25, SWAY = 26;
     private long fadeUntil;
     private final GuiScreen parent;
     private final String name;
@@ -47,6 +47,7 @@ final class PanoramaPreview extends GuiScreen {
     private boolean menuUi = true;
     private PanoramaFrame inspectionView;
     private boolean inspecting;
+    private boolean inspectMenu, hideControls;
     private boolean backgroundOnly;
     boolean destination;
     private boolean keepPreview;
@@ -165,7 +166,7 @@ final class PanoramaPreview extends GuiScreen {
         updateCamera();
         PanoramaRenderer.preview = this;
         try {
-            if (menu) layout.screen.drawScreen(x, y, partialTicks);
+            if (menu) drawMenu(x, y, partialTicks);
             else {
                 PanoramaRenderer.draw(mc, MenuPanorama::bind);
                 if (PanoramaRenderer.gradient()) PanoramaGradient.draw(width, height);
@@ -173,6 +174,15 @@ final class PanoramaPreview extends GuiScreen {
         } finally {
             PanoramaRenderer.preview = null;
         }
+    }
+
+    private void drawMenu(int x, int y, float partialTicks) {
+        MenuLayout menu = layout;
+        if (menu == null) {
+            menu = MenuLayout.vanilla();
+            menu.resize(mc, width, height);
+        }
+        menu.screen.drawScreen(x, y, partialTicks);
     }
 
     private boolean canPlay() {
@@ -215,13 +225,29 @@ final class PanoramaPreview extends GuiScreen {
         playButton.enabled = canPlay();
         playButton.yPosition = y;
         buttonList.add(playButton);
-        buttonList.add(new GuiButton(BACK, width - 56, y, 50, 20, I18n.format("gui.back")));
         if (inspecting) {
+            // Leave room for Forge's version lines and the title screen copyright.
+            if (inspectMenu) {
+                playButton.yPosition = height - 76;
+                y = height - 34;
+            }
+            PreviewVisibilityButton visibility = new PreviewVisibilityButton(VISIBILITY, width, height);
+            visibility.xPosition = width - 26;
+            visibility.yPosition = y;
+            visibility.hidden = hideControls || inspectMenu;
+            buttonList.add(visibility);
+            buttonList.add(new IconButton(INSPECT_MENU, width - 48, y, IconButton.Icon.MENU));
+            if (visibility.hidden) return;
+
+            int backX = width - 100;
+            int start = Math.min(width / 2 - 110, backX - 190);
             buttonList.add(new GuiButton(SHOW_EFFECTS, 6, 6, 86, 20, text(showEffects ? "effectsOn" : "effectsOff")));
-            buttonList.add(new GuiButton(DEFAULTS, width / 2 - 110, y, 90, 20, text("reset")));
-            buttonList.add(new GuiButton(USE_VIEW, width / 2 - 14, y, 100, 20, text("useView")));
+            buttonList.add(new GuiButton(DEFAULTS, start, y, 86, 20, text("reset")));
+            buttonList.add(new GuiButton(USE_VIEW, start + 90, y, 96, 20, text("useView")));
+            buttonList.add(new GuiButton(BACK, backX, y, 50, 20, I18n.format("gui.back")));
             return;
         }
+        buttonList.add(new GuiButton(BACK, width - 56, y, 50, 20, I18n.format("gui.back")));
 
         int extra = Math.min(32, (width - 320) / 6);
         int x = 6;
@@ -430,6 +456,11 @@ final class PanoramaPreview extends GuiScreen {
 
     @Override
     protected void keyTyped(char character, int key) {
+        if (inspecting && (key == Keyboard.KEY_F1 || (key == Keyboard.KEY_ESCAPE && (hideControls || inspectMenu)))) {
+            toggleControls();
+            controls();
+            return;
+        }
         if (!inspecting && isCtrlKeyDown() && (key == Keyboard.KEY_Z || key == Keyboard.KEY_Y)) {
             if (!Mouse.isButtonDown(0)) {
                 history.record(settings);
@@ -452,6 +483,11 @@ final class PanoramaPreview extends GuiScreen {
                 controls();
             } else mc.displayGuiScreen(parent);
         } else super.keyTyped(character, key);
+    }
+
+    private void toggleControls() {
+        hideControls = !(hideControls || inspectMenu);
+        inspectMenu = false;
     }
 
     private void returnToReview() {
@@ -523,6 +559,14 @@ final class PanoramaPreview extends GuiScreen {
                 mc.displayGuiScreen(null);
                 if (mc.theWorld != null) PanoramaCapture.applied();
                 break;
+            case INSPECT_MENU:
+                inspectMenu = !inspectMenu;
+                rebuild = true;
+                break;
+            case VISIBILITY:
+                toggleControls();
+                rebuild = true;
+                break;
             case MENU:
                 menuUi = !menuUi;
                 button.displayString = menuLabel();
@@ -545,6 +589,7 @@ final class PanoramaPreview extends GuiScreen {
                 break;
             case INSPECT:
                 inspecting = true;
+                inspectMenu = hideControls = false;
                 showEffects = tool == Tool.EFFECTS;
                 inspectionView = settings.frame == null ? playerView : settings.frame;
                 rewind();
@@ -597,7 +642,8 @@ final class PanoramaPreview extends GuiScreen {
     }
 
     private boolean overImage(int x, int y) {
-        return inspecting ? y < height - 44 : panel.contains(x, y);
+        if (!inspecting) return panel.contains(x, y);
+        return (hideControls || inspectMenu || y < height - 44) && controlAt(x, y) == null;
     }
 
     @Override
@@ -741,7 +787,10 @@ final class PanoramaPreview extends GuiScreen {
         updateCamera();
         PanoramaRenderer.preview = this;
         try {
-            if (inspecting && !showEffects)
+            if (inspecting && inspectMenu) {
+                boolean hover = !dragging && controlAt(mouseX, mouseY) == null;
+                drawMenu(hover ? mouseX : -1, hover ? mouseY : -1, partialTicks);
+            } else if (inspecting && !showEffects)
                 PanoramaRenderer.draw(mc, MenuPanorama::bind, PanoramaBlur.OFF, PanoramaColour.OFF);
             else if (layout == null) {
                 PanoramaRenderer.draw(mc, MenuPanorama::bind);
@@ -751,8 +800,10 @@ final class PanoramaPreview extends GuiScreen {
             PanoramaRenderer.preview = null;
         }
         if (inspecting) {
-            drawRect(0, height - 44, width, height, 0xA0000000);
-            drawCenteredString(fontRendererObj, text("hint", Math.round(fov)), width / 2, height - 39, 0xFFFFFF);
+            if (!hideControls && !inspectMenu) {
+                drawRect(0, height - 44, width, height, 0xA0000000);
+                drawCenteredString(fontRendererObj, text("hint", Math.round(fov)), width / 2, height - 39, 0xFFFFFF);
+            }
         } else {
             apply.enabled = !PanoramaPack.locked();
             panel.draw(mc, width, height);
@@ -765,6 +816,12 @@ final class PanoramaPreview extends GuiScreen {
         super.drawScreen(mouseX, mouseY, partialTicks);
         if (playButton.contains(mouseX, mouseY)) {
             drawCreativeTabHoveringText(playbackHint(), 0, playButton.yPosition - 6);
+        } else if (inspecting && !dragging) {
+            GuiButton button = controlAt(mouseX, mouseY);
+            if (button != null && button.id == INSPECT_MENU) drawCreativeTabHoveringText(
+                I18n.format(inspectMenu ? "panoramaxxing.import.hideMenu" : "panoramaxxing.import.showMenu"),
+                mouseX,
+                mouseY);
         } else if (!inspecting && !dragging) {
             GuiButton button = controlAt(mouseX, mouseY);
             String hint = editingEffects() ? effects.hint(button, mouseX, mouseY) : null;

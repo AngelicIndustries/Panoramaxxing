@@ -5,5 +5,6 @@
   "mcversion": "${minecraftVersion}",
   "description": "Captures six panorama faces and controls menu panorama playback.",
   "url": "https://github.com/AngelicIndustries/Panoramaxxing",
+  "logoFile": "assets/${modId}/logo.png",
   "authorList": ["Angelic Industries"]
 }]

@@ -2,6 +2,8 @@
 
 Turn a view from your Minecraft world into a moving main menu background.
 
+![Panoramaxxing logo](images/logo_small.png)
+
 ## Features
 
 * Capture a 360-degree panorama in vanilla, with [Angelica](https://github.com/GTNewHorizons/Angelica) or with [SwanSong](https://github.com/vfx-dev/SwanSong) shaders.

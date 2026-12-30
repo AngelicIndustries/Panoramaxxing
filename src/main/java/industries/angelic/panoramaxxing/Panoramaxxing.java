@@ -15,7 +15,9 @@ import industries.angelic.panoramaxxing.client.PanoramaConfig;
     acceptableRemoteVersions = "*",
     dependencies = "required-after:unimixins",
     customProperties = { @Mod.CustomProperty(k = "license", v = "LGPLv3"),
-        @Mod.CustomProperty(k = "issueTrackerUrl", v = "https://github.com/AngelicIndustries/Panoramaxxing/issues") })
+        @Mod.CustomProperty(k = "issueTrackerUrl", v = "https://github.com/AngelicIndustries/Panoramaxxing/issues"),
+        @Mod.CustomProperty(k = "iconFile", v = "assets/panoramaxxing/logo.png"),
+        @Mod.CustomProperty(k = "backgroundFile", v = "assets/panoramaxxing/background.png") })
 public final class Panoramaxxing {
 
     public static final String MODID = "panoramaxxing";
