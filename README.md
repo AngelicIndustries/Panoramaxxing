@@ -319,6 +319,11 @@ Reset all three camera settings to restore the original camera motion.
 The gradient setting also applies to ClearMyBackground, AngelLib menu backgrounds and the FluxLoading panorama.
 It takes precedence over AngelLib's `milkyPanorama` without changing its saved value.
 
+Rotation and Idle Camera sway continue across menu screens, including Wawel Auth's
+account manager and Vintage Resourcify's browser. Both use ClearMyBackground's
+submenu shading when installed. Switching off the panorama gradient leaves the
+controls and their own panels shaded. In-world menus keep their usual backgrounds.
+
 **Custom Main Menu** works with the original 1.9.2 release and the GTNH 1.15.0 fork.
 Both respect the menu's animation speed, fixed panorama position and `gradient=false`.
 ClearMyBackground and FluxLoading can reuse the scene without drawing the menu controls.

@@ -145,7 +145,7 @@ public final class PanoramaCapture extends CommandBase {
 
     @SubscribeEvent
     public void unload(WorldEvent.Unload event) {
-        if (event.world.isRemote) PanoramaRenderer.leaveWorld();
+        if (event.world.isRemote) PanoramaRenderer.restartCamera();
     }
 
     @SubscribeEvent

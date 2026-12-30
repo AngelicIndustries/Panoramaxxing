@@ -1,6 +1,5 @@
 package industries.angelic.panoramaxxing.mixins.late.custommainmenu;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiScreen;
 
 import org.spongepowered.asm.mixin.Mixin;
@@ -32,15 +31,10 @@ public abstract class MixinGuiCustom extends GuiScreen implements CustomPanorama
     @Shadow
     public GuiConfig guiConfig;
     @Shadow
-    private int panoramaTimer;
-    @Shadow
     private ITexture[] titlePanoramaPaths;
 
     @Shadow
     protected abstract void renderSkybox(int mouseX, int mouseY, float partialTicks);
-
-    @Unique
-    private long panoramaxxing$lastTick;
 
     // CMM substitutes a fake vanilla menu and an empty button list in Forge's init event.
     @Inject(method = { "initGui", "func_73866_w_" }, at = @At("TAIL"))
@@ -60,7 +54,6 @@ public abstract class MixinGuiCustom extends GuiScreen implements CustomPanorama
     private void panoramaxxing$selectBackground(int mouseX, int mouseY, float partialTicks, CallbackInfo ci) {
         if (mc.theWorld != null || PanoramaRenderer.previewing()) return;
         PanoramaRenderer.customMenu = guiConfig.panorama == null ? null : this;
-        panoramaxxing$lastTick = Minecraft.getSystemTime();
     }
 
     @Override
@@ -92,19 +85,12 @@ public abstract class MixinGuiCustom extends GuiScreen implements CustomPanorama
 
     @Override
     public void panoramaxxing$drawBackground(int targetWidth, int targetHeight) {
-        // CMM only ticks the active screen. Advance its native clock while a submenu is open.
-        Panorama panorama = guiConfig.panorama;
-        long elapsed = Minecraft.getSystemTime() - panoramaxxing$lastTick;
-        int ticks = (int) (elapsed / 50L);
-        if (panorama.animate) panoramaTimer += ticks * panorama.animationSpeed;
-        panoramaxxing$lastTick += ticks * 50L;
-
         // Only the active screen gets resized. CMM sizes its skybox from the hidden menu's fields.
         int menuWidth = width, menuHeight = height;
         try {
             width = targetWidth;
             height = targetHeight;
-            renderSkybox(0, 0, (elapsed % 50L) / 50f);
+            renderSkybox(0, 0, 0);
         } finally {
             width = menuWidth;
             height = menuHeight;
@@ -120,10 +106,9 @@ public abstract class MixinGuiCustom extends GuiScreen implements CustomPanorama
                 if (PanoramaRenderer.drawPreview(mc)) ci.cancel();
                 return;
             }
-            if (PanoramaConfig.fluxLoadingPanorama) LoadingPanorama.remember(this, partialTicks);
+            if (PanoramaConfig.fluxLoadingPanorama) LoadingPanorama.remember(this);
         }
-        float ticks = panorama.animate ? panoramaTimer + partialTicks : panorama.position;
-        PanoramaRenderer.updateCamera(width, height, ticks, panorama.animationSpeed, panorama.animate);
+        PanoramaRenderer.updateCamera(width, height, panorama.animationSpeed, panorama.animate, panorama.position);
         if (PanoramaRenderer.nativeBlur()) return;
         if (PanoramaRenderer.overridesMenuFaces()) PanoramaRenderer.draw(mc, MenuPanorama::bind);
         else PanoramaRenderer.draw(mc, face -> panorama.locations[face].bind());

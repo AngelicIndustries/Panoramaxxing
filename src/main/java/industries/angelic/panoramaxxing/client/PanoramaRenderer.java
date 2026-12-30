@@ -20,8 +20,8 @@ public final class PanoramaRenderer {
     private static IdleCamera.Options motion;
     private static double viewYaw;
     private static final double NEAR = 0.05;
-    private static long lastDraw = System.nanoTime();
-    private static double yaw;
+    private static long lastDraw;
+    private static double yaw, vanillaTicks;
     private static float blurProjection;
     private static float vanillaPitch, vanillaFov;
     private static boolean customCamera;
@@ -64,8 +64,8 @@ public final class PanoramaRenderer {
         return settings().gradient() && !settings().useLegacyGradient();
     }
 
-    static void leaveWorld() {
-        // Restart once on returning to the title, never when opening a submenu.
+    static void restartCamera() {
+        // Restart on world transitions, never when opening a submenu.
         restart = true;
     }
 
@@ -79,36 +79,40 @@ public final class PanoramaRenderer {
         return true;
     }
 
-    public static void updateCamera(int width, int height, float vanillaTicks) {
-        updateCamera(width, height, vanillaTicks, 1, true);
+    public static void updateCamera(int width, int height) {
+        updateCamera(width, height, 1, true, 0);
     }
 
-    public static void updateCamera(int width, int height, float vanillaTicks, int speed, boolean animate) {
+    public static void updateCamera(int width, int height, int speed, boolean animate, int position) {
         if (!LoadingPanorama.drawingDimension()) MenuPanorama.prepare();
         // Advance once per skybox, not once per sample of the blur pass.
-        long now = System.nanoTime();
+        long now = LoadingPanorama.cameraTime();
         PanoramaSettings overrides = settings();
         PanoramaFrame next = overrides.frame;
         double rotation = overrides.speed();
-        if (restart || next != frame || motion != overrides.idle) {
+        if (lastDraw == 0 || restart || next != frame || motion != overrides.idle) {
             motion = overrides.idle;
             idle.reset();
             restart = false;
             frame = next;
             yaw = frame == null ? 0 : frame.yaw;
+            vanillaTicks = 0;
             lastDraw = now;
         }
         customCamera = frame != null || motion != null || PanoramaConfig.customCamera(rotation);
         idle.update(animate && speed != 0 ? motion : null, now);
+        // Submenus may each construct, tick or pause a private GuiMainMenu. Keep the
+        // vanilla pitch cycle and the pan on the same clock as the shared title scene.
+        double seconds = (now - lastDraw) / 1.0e9;
+        lastDraw = now;
         if (animate && motion == null) {
-            yaw = customCamera ? (yaw - (now - lastDraw) * rotation * speed / 1.0e9) % 360.0 : -vanillaTicks * 0.1;
+            yaw = (yaw - seconds * rotation * speed) % 360.0;
+            vanillaTicks += seconds * 20 * speed;
         }
         // A panorama's yaw is the negative of the captured player's yaw.
-        viewYaw = yaw - idle.yaw;
-        if (!animate) viewYaw = frame == null ? -vanillaTicks * 0.1 : frame.yaw;
-        lastDraw = now;
+        viewYaw = animate ? yaw - idle.yaw : frame == null ? -position * 0.1 : frame.yaw;
         if (!customCamera) {
-            vanillaPitch = (float) Math.sin(vanillaTicks / 400f) * 25 + 20;
+            vanillaPitch = (float) Math.sin((animate ? vanillaTicks : position) / 400.0) * 25 + 20;
             vanillaFov = vanillaFov(width, height);
         }
         if (customCamera && nativeBlur()) {
@@ -133,20 +137,25 @@ public final class PanoramaRenderer {
         return (float) (2.0 * Math.atan(Math.tan(Math.toRadians(fov * 0.5)) / scale));
     }
 
+    private static boolean menuCamera() {
+        return LoadingPanorama.isDrawing() || Minecraft.getMinecraft().theWorld == null;
+    }
+
     public static float blurredPitch(float original) {
         if (preview != null) return preview.pitch + preview.idle.pitch;
+        if (!menuCamera()) return original;
         if (frame != null) return frame.pitch + idle.pitch;
-        return customCamera ? PanoramaConfig.pitch + idle.pitch : original;
+        return customCamera ? PanoramaConfig.pitch + idle.pitch : vanillaPitch;
     }
 
     public static float blurredYaw(float original) {
         if (preview != null) return preview.yaw - preview.idle.yaw;
-        return customCamera ? (float) viewYaw : original;
+        return menuCamera() ? (float) viewYaw : original;
     }
 
     public static float blurredProjection(float originalRadians) {
         if (preview != null) return projection(preview.width, preview.height, preview.fov);
-        return customCamera ? blurProjection : originalRadians;
+        return customCamera && menuCamera() ? blurProjection : originalRadians;
     }
 
     public static void draw(Minecraft mc, ResourceLocation[] faces) {

@@ -17,21 +17,27 @@ import industries.angelic.panoramaxxing.mixins.early.minecraft.AccessorGuiMainMe
 public final class LoadingPanorama {
 
     private static GuiScreen menu;
-    private static long lastFrame;
-    private static float partialTicks;
+    private static long lastFrame, lastFrameNanos;
     private static boolean drawing;
     private static Framebuffer scene;
     private static int target;
     private static boolean dimension;
-    private static long started;
     private static long firstHudFrame;
 
     private LoadingPanorama() {}
 
-    public static void remember(GuiScreen current, float partial) {
+    public static void remember(GuiScreen current) {
         menu = current;
-        partialTicks = partial;
         lastFrame = Minecraft.getSystemTime();
+        lastFrameNanos = System.nanoTime();
+    }
+
+    // AA Core shifts lastFrame to sample future vanilla frames during world loading.
+    // Anchor those samples to the title clock, independent of the hidden screen's timer.
+    static long cameraTime() {
+        if (drawing && !dimension && !(menu instanceof CustomPanorama))
+            return lastFrameNanos + (Minecraft.getSystemTime() - lastFrame) * 1_000_000L;
+        return System.nanoTime();
     }
 
     static Framebuffer scene() {
@@ -61,7 +67,7 @@ public final class LoadingPanorama {
     static boolean startDimension(Minecraft mc, int texture) {
         if (!start(mc, texture)) return false;
         dimension = true;
-        started = Minecraft.getSystemTime();
+        PanoramaRenderer.restartCamera();
         firstHudFrame = 0;
         return true;
     }
@@ -144,13 +150,12 @@ public final class LoadingPanorama {
             GL11.glMatrixMode(GL11.GL_MODELVIEW);
             GL11.glLoadIdentity();
             if (dimension) {
-                PanoramaRenderer.updateCamera(width, height, (Minecraft.getSystemTime() - started) / 50f);
+                PanoramaRenderer.updateCamera(width, height);
                 PanoramaRenderer.draw(mc, MenuPanorama::bind);
             } else if (menu instanceof CustomPanorama) {
                 ((CustomPanorama) menu).panoramaxxing$drawBackground(width, height);
             } else {
-                float ticks = partialTicks + (Minecraft.getSystemTime() - lastFrame) / 50f;
-                ((AccessorGuiMainMenu) menu).panoramaxxing$renderSkybox(0, 0, ticks);
+                ((AccessorGuiMainMenu) menu).panoramaxxing$renderSkybox(0, 0, 0);
             }
             if (PanoramaGradient.enabled()) {
                 // Gui replaces destination alpha with the gradient's opacity. Only FluxLoading should fade the scene.
@@ -180,7 +185,7 @@ public final class LoadingPanorama {
         if (dimension) {
             dimension = false;
             MenuPanorama.dimension.read(MenuPanorama.DEFAULT);
-            PanoramaRenderer.leaveWorld();
+            PanoramaRenderer.restartCamera();
         }
         menu = null;
     }

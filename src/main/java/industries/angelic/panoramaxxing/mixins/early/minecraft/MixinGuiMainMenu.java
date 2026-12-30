@@ -30,9 +30,6 @@ public abstract class MixinGuiMainMenu extends GuiScreen {
     @Final
     private static ResourceLocation[] titlePanoramaPaths;
 
-    @Shadow
-    private int panoramaTimer;
-
     @Inject(method = "initGui", at = @At("TAIL"))
     private void panoramaxxing$gallery(CallbackInfo ci) {
         for (Object button : buttonList) {
@@ -57,9 +54,9 @@ public abstract class MixinGuiMainMenu extends GuiScreen {
                 ci.cancel();
                 return;
             }
-            if (PanoramaConfig.fluxLoadingPanorama) LoadingPanorama.remember((GuiMainMenu) (Object) this, partialTicks);
+            if (PanoramaConfig.fluxLoadingPanorama) LoadingPanorama.remember(this);
         }
-        PanoramaRenderer.updateCamera(width, height, panoramaTimer + partialTicks);
+        PanoramaRenderer.updateCamera(width, height);
         if (PanoramaRenderer.nativeBlur()) return;
         PanoramaRenderer.draw(mc, MenuPanorama.faces(titlePanoramaPaths));
         ci.cancel();

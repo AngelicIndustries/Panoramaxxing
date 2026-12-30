@@ -35,6 +35,14 @@ public final class LateMixinLoader implements ILateMixinLoader {
         } else if (loadedMods.contains("clearmybackground")) {
             mixins.add("clearmybackground.MixinClientHelper");
         }
+        if (loadedMods.contains("wawelauth")) {
+            mixins.add("wawelauth.MixinAccountManagerScreen");
+            if (loadedMods.contains("clearmybackground")) mixins.add("clearmybackground.AccessorClientHelper");
+        }
+        if (loadedMods.contains("vintage-resourcify")) {
+            mixins.add("vintageresourcify.MixinPalette");
+            if (!loadedMods.contains("clearmybackground")) mixins.add("vintageresourcify.MixinVanillaPanoramaBackdrop");
+        }
         return mixins;
     }
 }
