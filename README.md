@@ -328,7 +328,7 @@ FluxLoading keeps its usual background.
 
 ### Dimension panoramas
 
-Open **Panorama Gallery > Dimensions** and click a destination. Check one
+Open **Panorama Gallery > Dimensions** and click a destination name. Check one
 local shot for a fixed view or several for a random choice on each trip. Choose
 **Use Default** to restore the pack's views or the normal loading screen.
 
@@ -351,6 +351,23 @@ each line has the form `ID=capture folder`. For example, `-1=Nether` uses the lo
 `panoramas/Nether/` when entering the Nether. Repeat the ID on separate lines for a
 random choice. FluxLoading handles transitions independently of the saved-world switch
 and title panorama.
+
+#### Preview assigned panoramas
+
+In **Dimensions** or **Export**, click a populated thumbnail to open a full-screen
+preview. Click the row name or **Change** to edit the choices. Thumbnails also
+work on the read-only Dimensions screen.
+
+- Use the arrows or Left and Right keys to cycle through the row in order.
+  Drag to look around, then press Space or click Play to resume motion.
+- Main Menu shows the current menu layout. Its buttons respond to hover only.
+  With FluxLoading installed, a destination shows the terrain loading overlay
+  and uses its shader to fade between views. Without it you see the panorama alone.
+- Use F1 or the eye button to hide the overlay and labels. Play and visibility
+  remain available. Escape restores hidden controls or returns to the list.
+
+Previews use up to 1024 pixels per face. They leave the full-size files, export
+choices, active menu and random selection history alone.
 
 #### Export title and dimension panoramas
 

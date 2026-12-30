@@ -208,6 +208,13 @@ final class DimensionScenes {
             return true;
         }
 
+        PackImporter.Result preview() throws IOException {
+            // Use a private reader on the worker rather than the live resource manager.
+            if (archive != null)
+                return PackImporter.preview(archive, "assets/" + DimensionManifest.directory(name) + "panorama_", null);
+            return PackImporter.preview(directory.toFile(), "panorama_", settings());
+        }
+
         BufferedImage thumbnail() throws IOException {
             String face = "panorama_0.png";
             if (pack == null) return ImportImages.readFile(directory.resolve(face), 128, new int[1]);

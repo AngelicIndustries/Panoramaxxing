@@ -136,6 +136,8 @@ final class PanoramaDimensions extends PanoramaScroll {
         final ItemStack icon;
         final boolean missing;
         final String title, subtitle;
+        final List<String> locals;
+        final List<DimensionScenes.Scene> inherited;
         final File local;
         final DimensionScenes.Scene scene;
         volatile BufferedImage image;
@@ -156,12 +158,12 @@ final class PanoramaDimensions extends PanoramaScroll {
                 ? new GuiButton(0, left + rowWidth - 68, 0, 64, 20, text(choices.isEmpty() ? "select" : "change"))
                 : null;
             icon = exporting && choices.isEmpty() ? placeholder(id) : null;
-            String first = choices.stream()
+            locals = choices.stream()
                 .filter(available::contains)
-                .findFirst()
-                .orElse(null);
-            local = first == null ? null : new File(MenuPanorama.root(), first);
-            scene = local == null && !defaults.isEmpty() ? defaults.get(0) : null;
+                .collect(Collectors.toList());
+            inherited = locals.isEmpty() ? defaults : Collections.emptyList();
+            local = locals.isEmpty() ? null : new File(MenuPanorama.root(), locals.get(0));
+            scene = inherited.isEmpty() ? null : inherited.get(0);
             ready = local == null && scene == null;
         }
 
@@ -303,6 +305,19 @@ final class PanoramaDimensions extends PanoramaScroll {
         return index >= 0 && index < rows.size() ? index : -1;
     }
 
+    private boolean thumbnail(int index, int x, int y) {
+        if (index < 0 || x < left + 3 || x >= left + 61) return false;
+        Row row = rows.get(index);
+        double offset = y - top + displayedScroll - index * ROW;
+        return offset >= 3 && offset < 37 && (row.local != null || row.scene != null);
+    }
+
+    private void preview(int index) {
+        Row row = rows.get(index);
+        PanoramaGallery.playClick(mc);
+        mc.displayGuiScreen(new AssignmentPreview(this, row.id == null, row.locals, row.inherited));
+    }
+
     private void choose(int index) {
         if (readOnly() || index < 0 || index >= rows.size()) return;
         PanoramaGallery.playClick(mc);
@@ -320,7 +335,9 @@ final class PanoramaDimensions extends PanoramaScroll {
         if (button == 0 && y >= top && y < top + visibleHeight) {
             if (!pressScrollbar(x, y)) {
                 focus = -1;
-                choose(rowAt(x, y));
+                int index = rowAt(x, y);
+                if (thumbnail(index, x, y)) preview(index);
+                else choose(index);
             }
             return;
         }
@@ -367,6 +384,7 @@ final class PanoramaDimensions extends PanoramaScroll {
             }
         }
         int hovered = rowAt(x, y);
+        boolean overPreview = popup == null && thumbnail(hovered, x, y);
         int first = Math.max(0, (int) displayedScroll / ROW);
         int end = Math.min(rows.size(), (int) Math.ceil((displayedScroll + visibleHeight) / ROW));
         GL11.glPushAttrib(GL11.GL_SCISSOR_BIT);
@@ -375,8 +393,11 @@ final class PanoramaDimensions extends PanoramaScroll {
             GL11.glEnable(GL11.GL_SCISSOR_TEST);
             GL11.glScissor(0, mc.displayHeight - bottom * scale, mc.displayWidth, visibleHeight * scale);
             GL11.glTranslated(0, -displayedScroll, 0);
-            for (int i = first; i < end; i++)
-                drawRow(rows.get(i), top + i * ROW, popup == null && i == (hovered < 0 ? focus : hovered));
+            for (int i = first; i < end; i++) drawRow(
+                rows.get(i),
+                top + i * ROW,
+                popup == null && !overPreview && i == (hovered < 0 ? focus : hovered),
+                overPreview && i == hovered);
         } finally {
             GL11.glPopMatrix();
             GL11.glPopAttrib();
@@ -393,7 +414,8 @@ final class PanoramaDimensions extends PanoramaScroll {
         }
         super.drawScreen(x, y, ticks);
         String hint = null;
-        if (hovered >= 0) {
+        if (overPreview) hint = text("preview");
+        else if (hovered >= 0) {
             Row row = rows.get(hovered);
             if (fontRendererObj.getStringWidth(row.subtitle) > textWidth()) hint = row.subtitle;
             else if (fontRendererObj.getStringWidth(row.title) > textWidth()) hint = row.title;
@@ -432,13 +454,13 @@ final class PanoramaDimensions extends PanoramaScroll {
         }
     }
 
-    private void drawRow(Row row, int y, boolean selected) {
+    private void drawRow(Row row, int y, boolean selected, boolean preview) {
         if (!exporting && !locked && selected) {
             drawRect(left, y, left + rowWidth, y + ROW, 0xFF808080);
             drawRect(left + 1, y + 1, left + rowWidth - 1, y + ROW - 1, 0xFF000000);
         }
         int x = left + 4;
-        drawRect(x - 1, y + 3, x + 57, y + 37, 0xFF808080);
+        drawRect(x - 1, y + 3, x + 57, y + 37, preview ? 0xFFFFFFFF : 0xFF808080);
         drawRect(x, y + 4, x + 56, y + 36, 0xFF101010);
         if (!row.ready) {
             if (loading == null || loading.isDone()) loading = worker.submit(row::read);
@@ -462,7 +484,7 @@ final class PanoramaDimensions extends PanoramaScroll {
                 y + 16,
                 0xAAAAAA);
         }
-        if (locked) drawRect(x - 1, y + 3, x + 57, y + 37, 0x66000000);
+        if (locked && !preview) drawRect(x - 1, y + 3, x + 57, y + 37, 0x66000000);
         drawString(fontRendererObj, clip(row.title), x + 63, y + 9, locked ? 0xAAAAAA : 0xFFFFFF);
         drawString(
             fontRendererObj,

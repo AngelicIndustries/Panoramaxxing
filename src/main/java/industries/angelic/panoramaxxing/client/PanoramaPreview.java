@@ -48,6 +48,7 @@ final class PanoramaPreview extends GuiScreen {
     private PanoramaFrame inspectionView;
     private boolean inspecting;
     private boolean backgroundOnly;
+    boolean destination;
     private boolean keepPreview;
     PanoramaSettings settings;
     private boolean rebuild;
@@ -107,9 +108,9 @@ final class PanoramaPreview extends GuiScreen {
     }
 
     private void initCamera() {
-        layout = MenuLayout.current();
+        layout = destination ? MenuLayout.vanilla() : MenuLayout.current();
         if (backgroundOnly && layout == null) layout = MenuLayout.vanilla();
-        if (layout != null) layout.resize(mc, width, height);
+        if (layout != null && !destination) layout.resize(mc, width, height);
         if (lastFrame == 0) {
             rewind();
             playButton.playing = canPlay();
@@ -119,7 +120,12 @@ final class PanoramaPreview extends GuiScreen {
     }
 
     static PanoramaPreview background(Minecraft client, int width, int height) {
+        return background(client, width, height, false);
+    }
+
+    static PanoramaPreview background(Minecraft client, int width, int height, boolean destination) {
         PanoramaPreview view = new PanoramaPreview("", null, null);
+        view.destination = destination;
         view.mc = client;
         view.backgroundOnly = true;
         view.resizeBackground(width, height);

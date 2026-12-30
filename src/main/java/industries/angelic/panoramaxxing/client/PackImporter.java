@@ -279,6 +279,17 @@ final class PackImporter implements AutoCloseable {
     }
 
     static Result preview(Entry entry) throws IOException {
+        return preview(entry, 512);
+    }
+
+    static Result preview(File file, String prefix, PanoramaSettings settings) throws IOException {
+        // The first decoded face establishes the edge length for all six faces.
+        Entry entry = new Entry(file, prefix, null, null, null, 0, null);
+        entry.duplicateSettings = settings;
+        return preview(entry, 1024);
+    }
+
+    private static Result preview(Entry entry, int limit) throws IOException {
         if (entry.size > MAX_SIZE) throw new IOException("Unsupported face size");
         try (PackImporter pack = new PackImporter(entry.file)) {
             Result result = new Result();
@@ -286,7 +297,7 @@ final class PackImporter implements AutoCloseable {
             for (int i = 0; i < 6; i++) {
                 if (Thread.currentThread()
                     .isInterrupted()) throw new IOException("Preview cancelled");
-                result.faces[i] = pack.sample(entry.face(i), 512, size);
+                result.faces[i] = pack.sample(entry.face(i), limit, size);
             }
             String mask = entry.mask();
             if (mask != null && pack.has(mask)) {

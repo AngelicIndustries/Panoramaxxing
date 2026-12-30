@@ -55,7 +55,9 @@ public final class PanoramaRenderer {
     }
 
     static boolean allowsGradient() {
-        return LoadingPanorama.drawingDimension() || customMenu == null || customMenu.panoramaxxing$hasGradient();
+        return LoadingPanorama.drawingDimension() || (preview != null && preview.destination)
+            || customMenu == null
+            || customMenu.panoramaxxing$hasGradient();
     }
 
     public static boolean gradient() {
