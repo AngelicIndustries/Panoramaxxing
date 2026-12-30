@@ -26,7 +26,7 @@ final class ImportImages {
     static final int REDUCED_SIZE = 2048;
     private static final long SMALL_BYTES = 40L << 20;
     // Allow 16-bit RGBA data plus PNG overhead, with a hard bound on ZIP entry expansion.
-    private static final long MAX_BYTES = 544L << 20;
+    static final long MAX_BYTES = 544L << 20;
 
     private ImportImages() {}
 

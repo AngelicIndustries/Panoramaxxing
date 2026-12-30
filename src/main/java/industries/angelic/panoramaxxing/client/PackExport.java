@@ -18,6 +18,8 @@ final class PackExport extends GuiScreen {
     private static final int FORM_WIDTH = 244;
     private final PanoramaDimensions parent;
     private DimensionBundle bundle;
+    private String initialName = PanoramaDimensions.text("name"), initialNamespace = "modpack";
+    private boolean initialSettings = true;
     private int top;
     private GuiTextField name, namespace;
     private GuiCheckBox settings;
@@ -28,6 +30,13 @@ final class PackExport extends GuiScreen {
 
     PackExport(PanoramaDimensions parent) {
         this.parent = parent;
+    }
+
+    void restore(PackDraft draft) {
+        initialName = draft.name;
+        initialNamespace = draft.namespace;
+        initialSettings = draft.settings;
+        assets = draft.assets;
     }
 
     void open(DimensionBundle bundle) {
@@ -47,8 +56,8 @@ final class PackExport extends GuiScreen {
         boolean first = name == null;
         boolean editingName = first || name.isFocused();
         boolean editingNamespace = namespace != null && namespace.isFocused();
-        name = field(top + 42, 48, first ? PanoramaDimensions.text("name") : name.getText());
-        namespace = field(top + 81, 32, first ? "modpack" : namespace.getText());
+        name = field(top + 42, 48, first ? initialName : name.getText());
+        namespace = field(top + 81, 32, first ? initialNamespace : namespace.getText());
         name.setFocused(editingName);
         if (first) name.setSelectionPos(0);
         namespace.setFocused(editingNamespace);
@@ -57,7 +66,7 @@ final class PackExport extends GuiScreen {
             width / 2 - FORM_WIDTH / 2,
             top + 114,
             text("settings"),
-            settings == null || settings.isChecked());
+            settings == null ? initialSettings : settings.isChecked());
         controls();
     }
 

@@ -34,12 +34,14 @@ import org.lwjgl.opengl.GL11;
 final class PanoramaDimensions extends PanoramaScroll {
 
     private static final int ROW = 40, FOOTER = 42;
-    private static final int ACCEPT = 0, CANCEL = 1, COPY_SAVED = 2;
+    private static final int ACCEPT = 0, CANCEL = 1, START = 2;
     private final PanoramaGallery parent;
     private final boolean exporting;
     private final List<String> titles = new ArrayList<>();
     private PackExport options;
-    private GuiButton next, copy;
+    private GuiButton next;
+    private PanoramaPopup popup;
+    private final Map<String, String> preferredIds = new HashMap<>();
     private String nextHint;
     private final Map<Integer, List<String>> saved = PanoramaConfig.dimensionDraft();
     private final Map<Integer, List<String>> draft;
@@ -219,9 +221,8 @@ final class PanoramaDimensions extends PanoramaScroll {
             buttonList.add(save);
             buttonList.add(new GuiButton(CANCEL, mid + 4, height - 28, 150, 20, I18n.format("gui.cancel")));
         } else {
-            copy = new GuiButton(COPY_SAVED, mid - 154, height - 28, 100, 20, text("copySaved"));
-            copy.enabled = draft.isEmpty() && !saved.isEmpty();
-            buttonList.add(copy);
+            popup = null;
+            buttonList.add(new GuiButton(START, mid - 154, height - 28, 100, 20, text("start")));
             next = new GuiButton(ACCEPT, mid - 50, height - 28, 100, 20, text("next"));
             nextHint = rows.stream()
                 .anyMatch(row -> row.missing) ? text("unavailable") : null;
@@ -244,17 +245,25 @@ final class PanoramaDimensions extends PanoramaScroll {
     @Override
     protected void actionPerformed(GuiButton button) {
         if (button.id != CANCEL && readOnly()) return;
-        if (button.id == COPY_SAVED) {
-            if (exporting && draft.isEmpty()) {
-                draft.putAll(saved);
-                rebuild();
-            }
+        if (button.id == START) {
+            popup = new PanoramaPopup(
+                mc,
+                width,
+                height,
+                button.xPosition,
+                button.yPosition + 20,
+                false,
+                text("savedDimensions"),
+                text("zip"),
+                text("folder"));
+            popup.buttons[0].enabled = !saved.isEmpty() && draft.isEmpty();
+            jumpTo(scroll);
             return;
         }
         if (button.id == ACCEPT) {
             if (exporting) {
                 if (options == null) options = new PackExport(this);
-                options.open(new DimensionBundle(draft, titles));
+                options.open(new DimensionBundle(draft, titles, preferredIds));
                 mc.displayGuiScreen(options);
                 return;
             }
@@ -263,9 +272,29 @@ final class PanoramaDimensions extends PanoramaScroll {
         mc.displayGuiScreen(parent);
     }
 
+    private void chooseSource(int index) {
+        if (!popup.select(mc, index)) return;
+        popup = null;
+        if (index == 0) {
+            draft.putAll(saved);
+            rebuild();
+        } else {
+            mc.displayGuiScreen(
+                new PackLoad(this, index == 2, options != null || !draft.isEmpty() || !titles.isEmpty()));
+        }
+    }
+
+    void restore(PackDraft pack) {
+        pack.restore(titles, draft, preferredIds);
+        options = new PackExport(this);
+        options.restore(pack);
+        focus = -1;
+        jumpTo(0);
+    }
+
     @Override
     boolean allowWheel() {
-        return true;
+        return popup == null;
     }
 
     private int rowAt(int x, int y) {
@@ -282,6 +311,12 @@ final class PanoramaDimensions extends PanoramaScroll {
 
     @Override
     protected void mouseClicked(int x, int y, int button) {
+        if (popup != null) {
+            int index = popup.optionAt(x, y);
+            if (button == 0 && index >= 0) chooseSource(index);
+            else popup = null;
+            return;
+        }
         if (button == 0 && y >= top && y < top + visibleHeight) {
             if (!pressScrollbar(x, y)) {
                 focus = -1;
@@ -294,6 +329,12 @@ final class PanoramaDimensions extends PanoramaScroll {
 
     @Override
     protected void keyTyped(char character, int key) {
+        if (popup != null) {
+            int index = popup.key(key);
+            if (key == Keyboard.KEY_ESCAPE) popup = null;
+            else if (index >= 0) chooseSource(index);
+            return;
+        }
         if (key == Keyboard.KEY_ESCAPE) mc.displayGuiScreen(parent);
         else if (key == Keyboard.KEY_RETURN || key == Keyboard.KEY_NUMPADENTER) choose(focus);
         else if (!rows.isEmpty() && (key == Keyboard.KEY_UP || key == Keyboard.KEY_DOWN)) {
@@ -334,12 +375,22 @@ final class PanoramaDimensions extends PanoramaScroll {
             GL11.glEnable(GL11.GL_SCISSOR_TEST);
             GL11.glScissor(0, mc.displayHeight - bottom * scale, mc.displayWidth, visibleHeight * scale);
             GL11.glTranslated(0, -displayedScroll, 0);
-            for (int i = first; i < end; i++) drawRow(rows.get(i), top + i * ROW, i == (hovered < 0 ? focus : hovered));
+            for (int i = first; i < end; i++)
+                drawRow(rows.get(i), top + i * ROW, popup == null && i == (hovered < 0 ? focus : hovered));
         } finally {
             GL11.glPopMatrix();
             GL11.glPopAttrib();
         }
         if (maxScroll > 0) drawScrollbar();
+        if (popup != null) {
+            super.drawScreen(-1, -1, ticks);
+            popup.draw(mc, x, y);
+            if (popup.focus == 0 && !popup.buttons[0].enabled) {
+                String reason = text(saved.isEmpty() ? "noSaved" : "alreadyChosen");
+                drawHoveringText(PanoramaGallery.nameTooltip(fontRendererObj, reason, x, width), x, y, fontRendererObj);
+            }
+            return;
+        }
         super.drawScreen(x, y, ticks);
         String hint = null;
         if (hovered >= 0) {
@@ -347,7 +398,6 @@ final class PanoramaDimensions extends PanoramaScroll {
             if (fontRendererObj.getStringWidth(row.subtitle) > textWidth()) hint = row.subtitle;
             else if (fontRendererObj.getStringWidth(row.title) > textWidth()) hint = row.title;
         } else if (exporting && next.func_146115_a()) hint = nextHint;
-        else if (exporting && copy.enabled && copy.func_146115_a()) hint = text("copyHint");
         if (hint != null)
             drawHoveringText(PanoramaGallery.nameTooltip(fontRendererObj, hint, x, width), x, y, fontRendererObj);
     }

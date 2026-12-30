@@ -22,11 +22,15 @@ final class PackFilePicker {
     private PackFilePicker() {}
 
     static File choose(String title) throws Exception {
-        return file(title, null);
+        return file(title, null, false);
+    }
+
+    static File openZip(String title) throws Exception {
+        return file(title, null, true);
     }
 
     static File saveZip(String title, String suggestion) throws Exception {
-        File selected = file(title, suggestion + ".zip");
+        File selected = file(title, suggestion + ".zip", true);
         if (selected == null) return null;
         if (selected.isDirectory()) throw new IOException("Expected a ZIP file");
         if (selected.getName()
@@ -35,7 +39,7 @@ final class PackFilePicker {
         return new File(selected.getParentFile(), selected.getName() + ".zip");
     }
 
-    private static File file(String title, String defaultName) throws Exception {
+    private static File file(String title, String defaultName, boolean zipOnly) throws Exception {
         if (Loader.isModLoaded("angellib")) {
             try {
                 Class<?> util = Class.forName("industries.angelic.angellib.util.FileUtil");
@@ -45,7 +49,11 @@ final class PackFilePicker {
                     ? util.getMethod("pickSaveFile", String.class, File.class, String.class, String.class)
                         .invoke(null, title, directory, defaultName, "zip")
                     : util.getMethod("pickFile", String.class, File.class, String[].class)
-                        .invoke(null, title, directory, new String[] { "zip", "png", "json" });
+                        .invoke(
+                            null,
+                            title,
+                            directory,
+                            zipOnly ? new String[] { "zip" } : new String[] { "zip", "png", "json" });
                 String status = result.getClass()
                     .getMethod("getStatus")
                     .invoke(result)
@@ -70,7 +78,7 @@ final class PackFilePicker {
                     dialog.setFile(defaultName);
                 } else dialog.setFilenameFilter((folder, name) -> {
                     String lower = name.toLowerCase(Locale.ROOT);
-                    return lower.endsWith(".zip") || lower.endsWith(".png") || lower.equals("view.json");
+                    return lower.endsWith(".zip") || !zipOnly && (lower.endsWith(".png") || lower.equals("view.json"));
                 });
                 dialog.setVisible(true);
                 return dialog.getFile() == null ? null : new File(dialog.getDirectory(), dialog.getFile());

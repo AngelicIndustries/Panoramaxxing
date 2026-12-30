@@ -18,7 +18,6 @@ import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.renderer.texture.TextureUtil;
 import net.minecraft.client.resources.I18n;
-import net.minecraft.util.MathHelper;
 import net.minecraft.util.ResourceLocation;
 
 import org.apache.logging.log4j.LogManager;
@@ -46,7 +45,7 @@ public final class PanoramaGallery extends PanoramaScroll {
     private Favourites favourites;
     private StarButton filter;
     private GuiButton shuffle, importButton;
-    private GuiButton[] popup;
+    private PanoramaPopup popup;
 
     private enum Option {
 
@@ -67,7 +66,6 @@ public final class PanoramaGallery extends PanoramaScroll {
     private Option[] menuOptions;
     private String menuTarget;
     private Future<File> picker;
-    private int menuFocus = -1, menuMouseX, menuMouseY;
     private boolean onlyFavourites;
     private String error;
     private String reveal;
@@ -243,39 +241,22 @@ public final class PanoramaGallery extends PanoramaScroll {
 
     private void showPopup(String target, int anchorX, int anchorY, Option... options) {
         menuOptions = options;
-        int w = 0;
-        String[] labels = new String[options.length];
-        for (int i = 0; i < options.length; i++) {
-            labels[i] = I18n.format(options[i].key);
-            w = Math.max(w, fontRendererObj.getStringWidth(labels[i]) + 24);
-        }
-        int x = MathHelper.clamp_int(target == null ? anchorX - w : anchorX, 2, width - w - 2);
-        int y = anchorY + 20 * options.length + 2 <= height ? anchorY : anchorY - 20 * (options.length + 1);
         menuTarget = target;
-        popup = new GuiButton[options.length];
+        String[] labels = new String[options.length];
+        for (int i = 0; i < options.length; i++) labels[i] = I18n.format(options[i].key);
+        popup = new PanoramaPopup(mc, width, height, anchorX, anchorY, target == null, labels);
         for (int i = 0; i < options.length; i++) {
-            popup[i] = new GuiButton(i, x, y + i * 20, w, 20, labels[i]);
-            popup[i].enabled = switch (options[i]) {
+            popup.buttons[i].enabled = switch (options[i]) {
                 case APPLY -> !PanoramaPack.locked();
                 case DELETE -> CmmScene.KEY.equals(target) ? !cmm.pack.titleGroup : !favourites.contains(target);
                 default -> true;
             };
         }
-        menuMouseX = menuFocus = -1;
         jumpTo(scroll);
     }
 
-    private int optionAt(int x, int y) {
-        // Include disabled rows so clicking or pressing Enter on them does nothing.
-        GuiButton first = popup[0];
-        if (x < first.xPosition || x >= first.xPosition + first.width || y < first.yPosition) return -1;
-        int index = (y - first.yPosition) / 20;
-        return index < popup.length ? index : -1;
-    }
-
     private void chooseOption(int index) {
-        if (!popup[index].enabled) return;
-        popup[index].func_146113_a(mc.getSoundHandler());
+        if (!popup.select(mc, index)) return;
         popup = null;
         switch (menuOptions[index]) {
             case FROM_PACK -> mc.displayGuiScreen(new PanoramaImport(this, null));
@@ -335,20 +316,9 @@ public final class PanoramaGallery extends PanoramaScroll {
     protected void keyTyped(char character, int key) {
         if (picker != null) return;
         if (popup != null) {
-            switch (key) {
-                case Keyboard.KEY_ESCAPE -> popup = null;
-                case Keyboard.KEY_DOWN, Keyboard.KEY_TAB -> {
-                    do {
-                        menuFocus = (menuFocus + 1) % popup.length;
-                    } while (!popup[menuFocus].enabled);
-                }
-                case Keyboard.KEY_UP -> {
-                    do {
-                        menuFocus = menuFocus <= 0 ? popup.length - 1 : menuFocus - 1;
-                    } while (!popup[menuFocus].enabled);
-                }
-                case Keyboard.KEY_RETURN, Keyboard.KEY_NUMPADENTER -> chooseOption(Math.max(0, menuFocus));
-            }
+            int index = popup.key(key);
+            if (key == Keyboard.KEY_ESCAPE) popup = null;
+            else if (index >= 0) chooseOption(index);
             return;
         }
         if (key == 1) mc.displayGuiScreen(parent);
@@ -397,7 +367,7 @@ public final class PanoramaGallery extends PanoramaScroll {
     protected void mouseClicked(int x, int y, int button) {
         if (picker != null) return;
         if (popup != null) {
-            int index = optionAt(x, y);
+            int index = popup.optionAt(x, y);
             if (button == 0 && index >= 0) chooseOption(index);
             else popup = null;
             return;
@@ -498,23 +468,9 @@ public final class PanoramaGallery extends PanoramaScroll {
             return;
         }
         if (popup != null) {
-            GuiButton first = popup[0];
-            drawRect(
-                first.xPosition - 1,
-                first.yPosition - 1,
-                first.xPosition + first.width + 1,
-                first.yPosition + 20 * popup.length + 1,
-                0xFF000000);
-            if (mouseX != menuMouseX || mouseY != menuMouseY) {
-                menuMouseX = mouseX;
-                menuMouseY = mouseY;
-                menuFocus = optionAt(mouseX, mouseY);
-            }
-            for (GuiButton option : popup) {
-                boolean focused = option.id == menuFocus;
-                option.drawButton(mc, focused ? option.xPosition : -1, focused ? option.yPosition : -1);
-            }
-            if (menuFocus >= 0 && !popup[menuFocus].enabled) {
+            popup.draw(mc, mouseX, mouseY);
+            int menuFocus = popup.focus;
+            if (menuFocus >= 0 && !popup.buttons[menuFocus].enabled) {
                 String hint = menuOptions[menuFocus] != Option.DELETE ? "locked"
                     : CmmScene.KEY.equals(menuTarget) ? "sharedTitles" : "unstarFirst";
                 drawHoveringText(

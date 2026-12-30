@@ -361,8 +361,8 @@ and title panorama.
    the view. Several give a random title on each client launch or a random
    loading screen on each trip. The title stays the same across menus and
    resource reloads. **Done** confirms a row. **Cancel** leaves it unchanged.
-3. **Copy saved** fills empty dimension assignments from your personal list
-   while no dimensions are selected. It leaves the title alone. Use **Clear**
+3. **Start from... > Saved dimensions** copies your personal assignments when
+   the dimension rows are empty. It leaves the title alone. Use **Clear**
    and **Done** in any row to exclude it. Import pack scenes to the gallery
    first if you want to include them.
 4. Press **Next**. Click **Format** to switch between **Resource Pack** and
@@ -382,6 +382,26 @@ and title panorama.
 
 After saving, **Back** returns to the same draft so you can export the other
 format. Leaving the exporter discards the draft. Personal assignments stay intact.
+
+#### Update a panorama pack
+
+1. Finish editing your new shots in the gallery. Open **Gallery > Export >
+   Start from...** and choose **Resource Pack ZIP** or **Modpack Assets Folder**.
+   For a folder, pick the exported directory that contains `config`.
+2. Check the title, dimension and gallery counts. **Load** replaces the export
+   draft and adds any missing shots to your gallery. **Cancel** leaves both
+   alone. The source pack and your personal dimension choices stay untouched.
+3. To add a Nether transition, choose **Change** beside Nether, check your
+   new shot alongside the current ones and press **Done**. Press **Next** to
+   review the export options and save a new copy.
+
+The loader expects a Gallery export with one panorama map and one namespace.
+For a single panorama use **Import** instead. Older ZIPs fall back to their
+filename and use `modpack` if there are no named scenes to infer a namespace
+from. The loader matches all six PNG files by content, including any exported
+appearance settings and vignette. A different edit gets a separate gallery
+entry. Name conflicts get a numbered suffix. A missing or unreadable scene
+stops the load before it can replace the draft.
 
 #### Dimension pack layout
 

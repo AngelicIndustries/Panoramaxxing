@@ -27,7 +27,7 @@ final class DimensionBundle {
     final Map<String, String> scenes = new TreeMap<>();
     private final File root = MenuPanorama.root();
 
-    DimensionBundle(Map<Integer, List<String>> draft, List<String> selected) {
+    DimensionBundle(Map<Integer, List<String>> draft, List<String> selected, Map<String, String> preferredIds) {
         titles = new ArrayList<>(selected);
         for (String title : titles) scenes.put(title, "");
         draft.forEach((id, names) -> {
@@ -37,7 +37,13 @@ final class DimensionBundle {
         });
         // The same slug may come from multiple captures, e.g. "Lake View" and "Lake_View".
         Set<String> used = new HashSet<>();
-        scenes.replaceAll((name, ignored) -> {
+        // Retain CMM image paths even when an identical gallery shot has a different name.
+        for (String name : scenes.keySet()) {
+            String id = preferredIds.get(name);
+            if (id != null && used.add(id)) scenes.put(name, id);
+        }
+        scenes.replaceAll((name, existing) -> {
+            if (!existing.isEmpty()) return existing;
             String base = ModpackAssets.suggest(name);
             if (!ModpackAssets.valid(base)) base = "_" + base;
             String id = base;
@@ -60,11 +66,13 @@ final class DimensionBundle {
         return choices;
     }
 
-    private byte[] manifest(String namespace, boolean assets) throws IOException {
+    private byte[] manifest(String base, String namespace, boolean assets) throws IOException {
         JsonObject map = new JsonObject();
         assignments.forEach((id, names) -> map.add(id.toString(), references(names, namespace, assets)));
         JsonObject json = new JsonObject();
         json.addProperty("version", 1);
+        json.addProperty("packName", base);
+        json.addProperty("namespace", namespace);
         if (!titles.isEmpty()) json.add("titles", references(titles, namespace, assets));
         json.add("dimensions", map);
         byte[] bytes = json(json);
@@ -117,7 +125,7 @@ final class DimensionBundle {
         for (String name : scenes.keySet()) {
             if (!PanoramaFiles.validName(name)) throw new IOException("Invalid local panorama");
         }
-        byte[] map = manifest(namespace, assets);
+        byte[] map = manifest(base, namespace, assets);
         if (assets) {
             Path stage = Files.createTempDirectory(destination, ".export-");
             try {
