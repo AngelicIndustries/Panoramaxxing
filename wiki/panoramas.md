@@ -2,6 +2,19 @@
 
 # Capturing and editing panoramas
 
+## Take your first panorama
+
+Run `/panorama` in a world. With [GTNH Controlling](https://github.com/GTNewHorizons/Controlling)
+and combo bindings enabled, **Shift+F2** opens the same screen. **F2** still takes a screenshot.
+Otherwise the shortcut starts unbound. You can assign **Capture panorama** in Controls.
+
+Choose a name and resolution, then click **Capture**. Use **Review** to frame the shot
+and **Set as Panorama** to apply it. To return later, click the painting beside Language
+on the main menu or run `/panorama gallery`.
+
+**Seeing a lock?** An enabled resource pack overrides your local choice. Disable it
+to restore your selection, or duplicate its panorama to edit a local copy.
+
 ## Commands
 
 | Command | Result |
@@ -20,15 +33,18 @@ before deleting the new shot.
 
 ## Getting a clean shot
 
-* With [GTNH Freecam](https://github.com/GTNewHorizons/Freecam), hold **F4** and tap **1** through **9**
+* Use [GTNH Freecam](https://github.com/GTNewHorizons/Freecam) to position the camera.
+  Stay in the same camera mode until capture finishes. Hold **F4** and tap **1** through **9**
   to place a tripod. Repeat the shortcut to return to it during the same session.
   Turn off **Hide self in Freecam** to include your character.
 * Panoramaxxing hides [An Extra Touch](https://github.com/AngelicIndustries/AnExtraTouch)
   breath particles during capture. You can leave breath enabled in game.
-* Give distant chunks time to generate. Capture waits briefly for pending terrain and
+* Let distant terrain load before capturing with [Distant Horizons](https://github.com/GTNewHorizons/DistantHorizons).
+  Capture waits up to five seconds for pending terrain and [Supernova](https://github.com/GTNewHorizons/supernova)
   lighting, then uses the available view. A warning means the scene may still be changing.
 * Shader captures can pause the client, especially at 2048 pixels. Reflections and shadows
   can vary by direction. Keep `vignette.png` with the six faces if Panoramaxxing saved one.
+* For an unblurred view, set **Blur strength** to zero. Turn **Gradient** off to remove the white haze.
 
 ## SwanSong
 

@@ -2,7 +2,18 @@
 
 Turn a view from your Minecraft world into a moving main menu background.
 
-![Panoramaxxing logo](images/logo_small.png)
+![logo](images/logo_small.png)
+
+[![hub](images/badges/github.png)](https://github.com/AngelicIndustries/Panoramaxxing/releases)
+[![67](images/badges/67.png)](https://67minecraft.com/mod/panoramaxxing)
+[![maven](images/badges/maven.png)](https://maven.angelic.industries/#/releases/industries/angelic/panoramaxxing/Panoramaxxing)
+![forge](images/badges/forge.png)
+[![cord](images/badges/cord.png)](https://discord.gg/xAWCqGrguG)
+
+<!-- Not published yet
+[![curse](images/badges/curse.png)](https://www.curseforge.com/minecraft/mc-mods/panoramaxxing)
+[![modrinth](images/badges/modrinth.png)](https://modrinth.com/mod/panoramaxxing)
+-->
 
 ## Features
 
@@ -12,43 +23,17 @@ Turn a view from your Minecraft world into a moving main menu background.
 * Keep the camera moving across menus with [ClearMyBackground](https://github.com/RuiXuqi/ClearMyBackground).
 * Use your own background with [Custom Main Menu](https://github.com/GTNewHorizons/Custom-Main-Menu) (CMM).
 * Pick loading panoramas for each dimension with [FluxLoading](https://github.com/Midnight145/FluxLoading-1.7.10).
+* Client side only.
+
+Guides and details are in the [wiki](wiki/Home.md).
 
 ## Dependencies
 
-Panoramaxxing is client-only.
-
-* [Minecraft Forge 1.7.10](https://files.minecraftforge.net/net/minecraftforge/forge/index_1.7.10.html)
 * [UniMixins](https://github.com/LegacyModdingMC/UniMixins) [![curse](images/icons/curse.png)](https://www.curseforge.com/minecraft/mc-mods/unimixins) [![modrinth](images/icons/modrinth.png)](https://modrinth.com/mod/unimixins/versions) [![git](images/icons/git.png)](https://github.com/LegacyModdingMC/UniMixins/releases)
 
-## Take your first panorama
+## Building
 
-Run `/panorama` in a world. With [GTNH Controlling](https://github.com/GTNewHorizons/Controlling)
-and combo bindings enabled, **Shift+F2** opens the same screen. **F2** still takes a screenshot.
-Otherwise the shortcut starts unbound. You can assign **Capture panorama** in Controls.
-
-Choose a name and resolution, then click **Capture**. Use **Review** to frame the shot
-and **Set as Panorama** to apply it. To return later, click the painting beside Language
-on the main menu or run `/panorama gallery`.
-
-**Seeing a lock?** An enabled resource pack overrides your local choice. Disable it
-to restore your selection, or duplicate its panorama to edit a local copy.
-
-## Capture tips
-
-* Let distant terrain load before capturing with [Distant Horizons](https://github.com/GTNewHorizons/DistantHorizons).
-  Panoramaxxing waits up to five seconds for terrain and [Supernova](https://github.com/GTNewHorizons/supernova)
-  lighting to settle.
-* Use [GTNH Freecam](https://github.com/GTNewHorizons/Freecam) to position the camera.
-  Stay in the same camera mode until capture finishes.
-* For an unblurred view, set **Blur strength** to zero. Turn **Gradient** off to remove the white haze.
-
-## Wiki
-
-[Wiki home](wiki/Home.md)
-
-* [Capture commands, editing and imports](wiki/panoramas.md)
-* [Sharing packs and choosing dimension backgrounds](wiki/packs.md)
-* [Modpack setup, CMM and file layout](wiki/modpacks.md)
+`./gradlew build`.
 
 ## Credits
 
@@ -57,9 +42,17 @@ to restore your selection, or duplicate its panorama to edit a local copy.
 * [Carbon Config](https://github.com/Carbon-Config-Project/CarbonConfig) by Meduris and Speiger for the save, undo, redo and delete icons (Apache-2.0).
 * [Angelica](https://github.com/GTNewHorizons/Angelica) for the Iris preview toggle and widget sheet (LGPL-3.0).
 * [Wawel Auth](https://github.com/AngelicIndustries/WawelAuth) for the loading spinner.
+* [GT:NH buildscript](https://github.com/GTNewHorizons/ExampleMod1.7.10)
 
-## Building
+## License
 
-Run `VERSION=0.0.1 ./gradlew build` with JDK 25. The JAR goes into `build/libs/`.
+[`LGPLv3`](LICENSE).
 
-[Licensed under LGPLv3](LICENSE)
+## Buy me some creatine
+
+* [ko-fi.com](https://ko-fi.com/jackisasubtlejoke)
+* Monero: `893tQ56jWt7czBsqAGPq8J5BDnYVCg2tvKpvwTcMY1LS79iDabopdxoUzNLEZtRTH4ewAcKLJ4DM4V41fvrJGHgeKArxwmJ`
+
+<br>
+
+![license](images/license_small.png)
