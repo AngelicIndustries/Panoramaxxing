@@ -5,15 +5,12 @@ Turn a view from your Minecraft world into a moving main menu background.
 ![logo](images/logo_small.png)
 
 [![hub](images/badges/github.png)](https://github.com/AngelicIndustries/Panoramaxxing/releases)
+[![curse](images/badges/curse.png)](https://www.curseforge.com/minecraft/mc-mods/panoramaxxing)
+[![modrinth](images/badges/modrinth.png)](https://modrinth.com/mod/panoramaxxing)
 [![67](images/badges/67.png)](https://67minecraft.com/mod/panoramaxxing)
 [![maven](images/badges/maven.png)](https://maven.angelic.industries/#/releases/industries/angelic/panoramaxxing/Panoramaxxing)
 ![forge](images/badges/forge.png)
 [![cord](images/badges/cord.png)](https://discord.gg/xAWCqGrguG)
-
-<!-- Not published yet
-[![curse](images/badges/curse.png)](https://www.curseforge.com/minecraft/mc-mods/panoramaxxing)
-[![modrinth](images/badges/modrinth.png)](https://modrinth.com/mod/panoramaxxing)
--->
 
 ## Features
 
